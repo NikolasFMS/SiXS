@@ -13,7 +13,6 @@ const DEFAULT_SETTINGS = {
   language: 'ru',
   soundEnabled: true,
   vibrationEnabled: true,
-  screenWakeEnabled: true,
   defaultTimerSeconds: 60,
   defaultStrictness: 'medium',
   cardStyle: 'classic',
@@ -35,8 +34,7 @@ export function loadStoredState() {
       return parsed;
     }
     return null;
-  } catch (err) {
-    console.error('Failed to load game state from localStorage:', err);
+  } catch {
     return null;
   }
 }
@@ -46,14 +44,10 @@ export function saveStoredState(state) {
     if (!state) {
       localStorage.removeItem(STORAGE_KEYS.STATE);
     } else {
-      const payload = {
-        ...state,
-        updatedAt: Date.now(),
-      };
-      localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(payload));
+      localStorage.setItem(STORAGE_KEYS.STATE, JSON.stringify(state));
     }
-  } catch (err) {
-    console.error('Failed to save game state to localStorage:', err);
+  } catch {
+    // ignore storage quota/privacy errors
   }
 }
 
@@ -67,7 +61,6 @@ export function loadStoredSettings() {
       ...parsed,
       soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
       vibrationEnabled: typeof parsed?.vibrationEnabled === 'boolean' ? parsed.vibrationEnabled : true,
-      screenWakeEnabled: typeof parsed?.screenWakeEnabled === 'boolean' ? parsed.screenWakeEnabled : true,
       cardStyle: parsed?.cardStyle === 'deck' ? 'deck' : 'classic',
     };
   } catch {
@@ -78,8 +71,8 @@ export function loadStoredSettings() {
 export function saveStoredSettings(settings) {
   try {
     localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
-  } catch (err) {
-    console.error('Failed to save settings:', err);
+  } catch {
+    // ignore
   }
 }
 
@@ -94,8 +87,7 @@ export function loadPastPlayers() {
         .filter((n) => n.length > 0 && !isDefaultPlayerName(n));
     }
     return [];
-  } catch (err) {
-    console.error('Failed to load past players:', err);
+  } catch {
     return [];
   }
 }
@@ -103,13 +95,10 @@ export function loadPastPlayers() {
 export function savePastPlayers(names) {
   try {
     if (!Array.isArray(names)) return;
-    const current = loadPastPlayers();
-    // Prepend new non-default names while removing duplicates (case-insensitive)
     const set = new Set();
     const result = [];
 
-    // Add new custom names first (never save default names like "Игрок 1" / "Player 1")
-    for (const name of names) {
+    for (const name of [...names, ...loadPastPlayers()]) {
       const clean = typeof name === 'string' ? name.trim() : '';
       if (!clean || isDefaultPlayerName(clean)) continue;
       const key = clean.toLowerCase();
@@ -119,22 +108,9 @@ export function savePastPlayers(names) {
       }
     }
 
-    // Add older historical names
-    for (const name of current) {
-      const clean = typeof name === 'string' ? name.trim() : '';
-      if (!clean || isDefaultPlayerName(clean)) continue;
-      const key = clean.toLowerCase();
-      if (!set.has(key)) {
-        set.add(key);
-        result.push(clean);
-      }
-    }
-
-    // Keep up to 24 recent player names
-    const trimmed = result.slice(0, 24);
-    localStorage.setItem(STORAGE_KEYS.PAST_PLAYERS, JSON.stringify(trimmed));
-  } catch (err) {
-    console.error('Failed to save past players:', err);
+    localStorage.setItem(STORAGE_KEYS.PAST_PLAYERS, JSON.stringify(result.slice(0, 24)));
+  } catch {
+    // ignore
   }
 }
 
@@ -150,8 +126,7 @@ export function loadLastPartyPlayers() {
       return cleaned.length >= 3 ? cleaned.slice(0, 8) : [];
     }
     return [];
-  } catch (err) {
-    console.error('Failed to load last party players:', err);
+  } catch {
     return [];
   }
 }
@@ -166,8 +141,8 @@ export function saveLastPartyPlayers(names) {
     if (cleaned.length >= 3) {
       localStorage.setItem(STORAGE_KEYS.LAST_PARTY, JSON.stringify(cleaned));
     }
-  } catch (err) {
-    console.error('Failed to save last party players:', err);
+  } catch {
+    // ignore
   }
 }
 
@@ -189,8 +164,8 @@ export function loadUsedCards() {
 export function saveUsedCards(used) {
   try {
     localStorage.setItem(STORAGE_KEYS.USED_CARDS, JSON.stringify(used));
-  } catch (err) {
-    console.error('Failed to save used cards:', err);
+  } catch {
+    // ignore
   }
 }
 
@@ -203,8 +178,8 @@ export function resetUsedCards(type = null) {
     } else {
       saveUsedCards({ owl: [], lark: [], blitz: [] });
     }
-  } catch (err) {
-    console.error('Failed to reset used cards:', err);
+  } catch {
+    // ignore
   }
 }
 
@@ -216,14 +191,9 @@ export function markCardAsUsed(type, cardIndex, totalCards = 108) {
     if (!currentList.includes(cardIndex)) {
       currentList.push(cardIndex);
     }
-    // If all cards in this deck have been completed, reset for the next fresh cycle
-    if (currentList.length >= totalCards) {
-      used[type] = [];
-    } else {
-      used[type] = currentList;
-    }
+    used[type] = currentList.length >= totalCards ? [] : currentList;
     saveUsedCards(used);
-  } catch (err) {
-    console.error('Failed to mark card as used:', err);
+  } catch {
+    // ignore
   }
 }

@@ -173,14 +173,6 @@ body[data-round-mood="blitz"] .tile-btn:hover {
   animation: twinklePulse 7s ease-in-out infinite;
 }
 
-/* Emphasize thematic sky motif per round mood */
-body[data-round-mood="owl"] .shape-moon {
-  opacity: 1;
-}
-body[data-round-mood="lark"] .shape-spark {
-  opacity: 1;
-}
-
 /* ============================================================
    TIMER TENSION EDGE VIGNETTE (LAST 5 SECONDS)
    ============================================================ */

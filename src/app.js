@@ -31,34 +31,34 @@ const AVATAR_PALETTES = [
   "bg-[#0f766e] text-white",
 ];
 
-// Crisp domain-authentic SVG icons
+// Modern cohesive tabletop game SVG icon set (rounded strokes + subtle duotone depth)
 const ICONS = {
-  book: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
-  back: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
-  home: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
-  play: `<svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M6.5 4.8c0-1.1 1.2-1.8 2.2-1.2l11.2 6.8c.9.6.9 1.9 0 2.4L8.7 19.6c-1 .6-2.2-.1-2.2-1.2V4.8z"/></svg>`,
-  pause: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>`,
-  trash: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
-  refresh: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
-  shuffle: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`,
-  trophy: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
-  crown: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M3 18h18v2H3v-2zm0-2L5 7l4.5 4.5L12 5l2.5 6.5L19 7l2 9H3z"/></svg>`,
-  users: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
-  volume: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
-  check: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
-  close: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
-  star: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9L12 2.5z"/></svg>`,
-  chevronRight: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
-  info: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
-  owl: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><path d="M7 11C7 7.5 10.5 5 16 5C21.5 5 25 7.5 25 11V21C25 24.5 21.5 27 16 27C10.5 27 7 24.5 7 21V11Z" stroke="currentColor" stroke-width="2.4"/><path d="M7 9L10.5 6.5M25 9L21.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12.5" cy="14" r="2.6" fill="currentColor"/><circle cx="19.5" cy="14" r="2.6" fill="currentColor"/><path d="M16 17L14 20H18L16 17Z" fill="currentColor"/></svg>`,
-  lark: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="5.5" fill="currentColor"/><path d="M16 4V7.5M16 24.5V28M4 16H7.5M24.5 16H28M7.5 7.5L10 10M22 22L24.5 24.5M24.5 7.5L22 10M10 22L7.5 24.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`,
-  blitz: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><path d="M18 3L7 18H15.5L13.5 29L25 14H16.5L18 3Z" fill="currentColor"/></svg>`,
-  cards: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="16" rx="2.5"/><path d="M16 7h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8"/></svg>`,
-  vibrate: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect width="8" height="14" x="8" y="5" rx="1.5"/></svg>`,
-  sun: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
-  install: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
-  match: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>`,
-  unique: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.5L20 10l-4.2 3.8L17 20l-5-3-5 3 1.2-6.2L4 10l5.6-1.5L12 3z"/></svg>`,
+  book: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H10a3 3 0 0 1 2 1 3 3 0 0 1 2-1h4.5A2.5 2.5 0 0 1 21 5.5v12.2a1.8 1.8 0 0 1-1.8 1.8H14a2.5 2.5 0 0 0-2 1 2.5 2.5 0 0 0-2-1H4.8A1.8 1.8 0 0 1 3 17.7V5.5z" fill="currentColor" fill-opacity="0.16"/><path d="M12 4v16.5"/><path d="M6.5 8h2.5M15 8h2.5M6.5 11.5h2.5M15 11.5h2.5"/></svg>`,
+  back: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 18-6-6 6-6"/></svg>`,
+  home: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V19a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8.5z" fill="currentColor" fill-opacity="0.16"/><path d="M9.5 21v-6a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5v6"/></svg>`,
+  play: `<svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M6.8 4.9c0-1.2 1.3-2 2.4-1.3l10.6 6.7c1 .6 1 2 0 2.6L9.2 19.6c-1.1.7-2.4-.1-2.4-1.3V4.9z"/></svg>`,
+  pause: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.8" height="16" rx="2"/><rect x="13.7" y="4" width="4.8" height="16" rx="2"/></svg>`,
+  trash: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M18.5 6.5 17.6 19a2.2 2.2 0 0 1-2.2 2H8.6a2.2 2.2 0 0 1-2.2-2L5.5 6.5" fill="currentColor" fill-opacity="0.14"/><path d="M9.5 6.5V4.8A1.3 1.3 0 0 1 10.8 3.5h2.4a1.3 1.3 0 0 1 1.3 1.3v1.7"/><path d="M10 11v5.5M14 11v5.5"/></svg>`,
+  refresh: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.4-5.95L20.5 8.5"/><path d="M20.5 3.5v5h-5"/></svg>`,
+  shuffle: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4H20v3.5"/><path d="M4 19 20 4"/><path d="M20 16.5V20h-3.5"/><path d="m14.5 14.5 5.5 5.5"/><path d="m4 5 5.5 5.5"/></svg>`,
+  trophy: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5h10v6.2a5 5 0 0 1-10 0V3.5z" fill="currentColor" fill-opacity="0.2"/><path d="M7 5.5H4.8a2.3 2.3 0 0 0 0 4.6H7M17 5.5h2.2a2.3 2.3 0 0 1 0 4.6H17"/><path d="M12 14.7V19"/><path d="M7.5 21h9a1.5 1.5 0 0 0-1.5-2h-6a1.5 1.5 0 0 0-1.5 2z" fill="currentColor" fill-opacity="0.2"/></svg>`,
+  crown: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M3.5 18.5h17a1 1 0 0 1 0 2h-17a1 1 0 0 1 0-2zm.4-2.2L2.6 8.2a1 1 0 0 1 1.6-.9l4.1 3.3 2.9-5.2a1 1 0 0 1 1.7 0l2.9 5.2 4.1-3.3a1 1 0 0 1 1.6.9l-1.3 8.1a1.2 1.2 0 0 1-1.2 1H5.1a1.2 1.2 0 0 1-1.2-1z"/></svg>`,
+  users: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.2" cy="7.5" r="3.6" fill="currentColor" fill-opacity="0.2"/><path d="M3 19.5c0-3 2.6-5.2 6.2-5.2s6.2 2.2 6.2 5.2" fill="currentColor" fill-opacity="0.16"/><circle cx="16.8" cy="8.2" r="2.6"/><path d="M17.2 14.5c2.4.4 4.1 2 4.1 4.5"/></svg>`,
+  volume: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5.5 6.2 9.2H3.5A1.5 1.5 0 0 0 2 10.7v2.6a1.5 1.5 0 0 0 1.5 1.5h2.7L11 18.5V5.5z" fill="currentColor" fill-opacity="0.2"/><path d="M15.4 8.7a4.8 4.8 0 0 1 0 6.6"/><path d="M18.6 5.6a9.2 9.2 0 0 1 0 12.8"/></svg>`,
+  check: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg>`,
+  close: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
+  star: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="m12 2.4 2.7 5.8 6.3.8c.9.1 1.2 1.2.6 1.8l-4.6 4.3 1.2 6.2c.2.9-.7 1.5-1.5 1.1L12 19.3l-5.7 3.1c-.8.4-1.7-.2-1.5-1.1l1.2-6.2-4.6-4.3c-.6-.6-.3-1.7.6-1.8l6.3-.8L12 2.4z"/></svg>`,
+  chevronRight: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 18 6-6-6-6"/></svg>`,
+  info: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" fill="currentColor" fill-opacity="0.16"/><path d="M12 16v-4.2"/><circle cx="12" cy="8.2" r="0.8" fill="currentColor"/></svg>`,
+  owl: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><path d="M6.5 6.5 11.2 9.4A9.8 9.8 0 0 1 20.8 9.4L25.5 6.5 24.4 13.5C25.1 15 25.4 16.6 25.4 18.2 25.4 23.6 21.4 27.5 16 27.5 10.6 27.5 6.6 23.6 6.6 18.2 6.6 16.6 6.9 15 7.6 13.5L6.5 6.5Z" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12.2" cy="15.8" r="3.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2"/><circle cx="19.8" cy="15.8" r="3.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="2"/><circle cx="12.2" cy="15.8" r="1.4" fill="currentColor"/><circle cx="19.8" cy="15.8" r="1.4" fill="currentColor"/><path d="M16 18.6 14 21.6 16 23.2 18 21.6 16 18.6Z" fill="currentColor"/></svg>`,
+  lark: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="17" r="6.2" fill="currentColor"/><path d="M16 4.2v3.6M25 8l-2.5 2.5M7 8l2.5 2.5M28 17h-3.4M7.4 17H4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M5.5 24.5C9.5 21.2 13 21.2 16 23.8c3-2.6 6.5-2.6 10.5.7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  blitz: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><path d="M18.6 3.2 6.8 17.6c-.5.6-.1 1.5.7 1.5h6.9l-2 9.4c-.2.9.9 1.5 1.6.8l11.6-14.2c.5-.6.1-1.5-.7-1.5h-6.8l2-9.6c.2-.9-.9-1.5-1.5-.8z" fill="currentColor"/><path d="M25.5 6.5l1.2 2.4 2.4 1.2-2.4 1.2-1.2 2.4-1.2-2.4-2.4-1.2 2.4-1.2 1.2-2.4z" fill="currentColor" fill-opacity="0.7"/></svg>`,
+  cards: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="11.5" height="15.5" rx="2.6" fill="currentColor" fill-opacity="0.2"/><path d="M15 7.5h2.7a2.3 2.3 0 0 1 2.3 2.3v8.4a2.3 2.3 0 0 1-2.3 2.3H9.5"/><circle cx="9.25" cy="12.25" r="1.4" fill="currentColor"/></svg>`,
+  vibrate: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="8.4" height="14.4" x="7.8" y="4.8" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M4.5 8.5c-1.1 1-1.1 2.2 0 3.2s1.1 2.2 0 3.2"/><path d="M19.5 8.5c1.1 1 1.1 2.2 0 3.2s-1.1 2.2 0 3.2"/></svg>`,
+  sun: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2" fill="currentColor" fill-opacity="0.22"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>`,
+  install: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11.5"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M4 16.5v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>`,
+  match: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5.2" fill="currentColor" fill-opacity="0.22"/><circle cx="15" cy="12" r="5.2" fill="currentColor" fill-opacity="0.22"/></svg>`,
+  unique: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2.8 2.6 5.4 5.9.9-4.3 4.2 1 5.9L12 16.4l-5.2 2.8 1-5.9-4.3-4.2 5.9-.9L12 2.8z" fill="currentColor" fill-opacity="0.24"/></svg>`,
 };
 
 // App State
@@ -100,8 +100,8 @@ let shouldCelebrateFinish = false;
 function playFeedback(sound = "click", vibration = 35) {
   if (settings.soundEnabled) {
     if (sound === "click") soundEffects.click(false);
-    else if (sound === "gong") soundEffects.gong(false, false);
-    else if (sound === "fanfare") soundEffects.fanfare(false, false);
+    else if (sound === "gong") soundEffects.gong(false);
+    else if (sound === "fanfare") soundEffects.fanfare(false);
     else if (sound === "tick") soundEffects.tick(false);
     else if (sound === "sparkle") soundEffects.sparkle(false);
     else if (sound === "flip") soundEffects.flip(false);
@@ -457,8 +457,10 @@ function startTimerLoop() {
       render();
       showTimeUpOverlay();
     } else {
-      state.remaining = left;
-      saveStoredState(state);
+      if (state.remaining !== left) {
+        state.remaining = left;
+        saveStoredState(state);
+      }
       updateTimerVisuals(left);
     }
   }, 250);
@@ -625,7 +627,7 @@ function renderHeader(t) {
 // ============================================================
 // MAIN RENDER ORCHESTRATOR
 // ============================================================
-export function render() {
+function render() {
   const t = translations[settings.language];
   document.documentElement.lang = settings.language;
   document.title =
@@ -813,12 +815,10 @@ function renderHomeScreen(container, t) {
       timerEndsAt: null,
       players: state?.players || [],
       card: state?.card || null,
-      piles: { owl: [], lark: [], blitz: [] },
       topicChoices: null,
       draftScores: state?.draftScores || {},
       history: state?.history || [],
       startedAt: Date.now(),
-      updatedAt: Date.now(),
     };
     render();
   });
@@ -1390,12 +1390,10 @@ function renderSetupStep2Settings(container, t, animClass) {
           timerEndsAt: null,
           players: initialPlayers,
           card,
-          piles: null,
           topicChoices: topicDraw.choices,
           draftScores,
           history: [],
           startedAt: Date.now(),
-          updatedAt: Date.now(),
         };
 
         lastAnimatedCardKey = "";
@@ -2168,12 +2166,8 @@ function renderGameScreen(container, t) {
     );
 
     state.history.push({
-      roundIndex: r,
       type: roundType,
       cardIndex: card.cardIndex,
-      promptTitle: card.title,
-      blitzItems: card.items,
-      hostPlayerId: hostPlayer.id,
       scores: { ...state.draftScores },
     });
 
@@ -2209,7 +2203,6 @@ function renderGameScreen(container, t) {
 
     state.round = nextRound;
     state.card = nextCard;
-    state.piles = null;
     state.draftScores = nextDraft;
     state.phase = "briefing";
     state.remaining = state.timerDuration;
@@ -2555,12 +2548,10 @@ function renderFinishScreen(container, t) {
       timerEndsAt: null,
       players: initialPlayers,
       card,
-      piles: null,
       topicChoices: topicDraw.choices,
       draftScores,
       history: [],
       startedAt: Date.now(),
-      updatedAt: Date.now(),
     };
 
     lastAnimatedCardKey = "";
@@ -3652,8 +3643,7 @@ export function initApp() {
   }
 
   // Always keep display awake while the app is open
-  settings.screenWakeEnabled = true;
-  initWakeLock(true);
+  initWakeLock();
 
   document.getElementById("settingsBtn")?.addEventListener("click", () => {
     playFeedback("click", 35);
@@ -3708,6 +3698,10 @@ export function initApp() {
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      if (timeUpOverlayOpen) {
+        dismissTimeUpOverlay();
+        return;
+      }
       const t = translations[settings.language];
       if (settingsModalOpen) {
         settingsModalOpen = false;
