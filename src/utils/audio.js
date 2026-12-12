@@ -1,6 +1,6 @@
 let audioCtx = null;
 
-export function getAudioContext() {
+function getAudioContext() {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -155,5 +155,47 @@ export const soundEffects = {
         // ignore
       }
     }
+  },
+
+  sparkle: (muted = false) => {
+    if (muted) return;
+    withAudio((ctx) => {
+      const now = ctx.currentTime;
+      const notes = [
+        { f: 783.99, t: 0, d: 0.11 },
+        { f: 1046.5, t: 0.06, d: 0.14 },
+        { f: 1318.5, t: 0.12, d: 0.24 },
+      ];
+      notes.forEach(({ f, t, d }) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, now + t);
+        gain.gain.setValueAtTime(0.18, now + t);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + t + d);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + t);
+        osc.stop(now + t + d);
+      });
+    });
+  },
+
+  flip: (muted = false) => {
+    if (muted) return;
+    withAudio((ctx) => {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    });
   }
 };

@@ -1,21 +1,23 @@
 // Screen Wake Lock API wrapper
-// Keeps the display awake while the app / game is running
+// Keeps the display awake continuously while the app is open and visible
 
 let wakeLockSentinel = null;
 let isScreenLockRequested = true;
 let inFlightRequest = null;
 let lastAttemptAt = 0;
 let listenersBound = false;
+let heartbeatInterval = null;
+let reacquireTimeout = null;
 
-export function isWakeLockSupported() {
+function isWakeLockSupported() {
   return typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 }
 
-export function isWakeLockActive() {
+function isWakeLockActive() {
   return !!(wakeLockSentinel && !wakeLockSentinel.released);
 }
 
-export async function requestWakeLock(force = false) {
+async function requestWakeLock(force = false) {
   if (!isScreenLockRequested || !isWakeLockSupported()) {
     return false;
   }
@@ -30,7 +32,7 @@ export async function requestWakeLock(force = false) {
   }
 
   const now = Date.now();
-  if (!force && now - lastAttemptAt < 800) {
+  if (!force && now - lastAttemptAt < 600) {
     return false;
   }
   lastAttemptAt = now;
@@ -50,6 +52,20 @@ export async function requestWakeLock(force = false) {
         if (wakeLockSentinel === sentinel) {
           wakeLockSentinel = null;
         }
+        // If OS/browser dropped the lock while app is still visible, re-acquire promptly
+        if (
+          isScreenLockRequested &&
+          typeof document !== 'undefined' &&
+          document.visibilityState === 'visible'
+        ) {
+          if (reacquireTimeout) clearTimeout(reacquireTimeout);
+          reacquireTimeout = window.setTimeout(() => {
+            reacquireTimeout = null;
+            if (isScreenLockRequested && document.visibilityState === 'visible' && !isWakeLockActive()) {
+              requestWakeLock(true);
+            }
+          }, 350);
+        }
       });
       return true;
     } catch {
@@ -63,30 +79,9 @@ export async function requestWakeLock(force = false) {
   return inFlightRequest;
 }
 
-export async function releaseWakeLock() {
-  if (wakeLockSentinel) {
-    try {
-      await wakeLockSentinel.release();
-    } catch {}
-    wakeLockSentinel = null;
-  }
-}
-
 export async function ensureWakeLock() {
   if (!isScreenLockRequested) return false;
   return requestWakeLock(true);
-}
-
-export function setWakeLockRequested(enabled) {
-  isScreenLockRequested = !!enabled;
-  if (isScreenLockRequested) {
-    return requestWakeLock(true);
-  }
-  return releaseWakeLock();
-}
-
-export function getWakeLockRequested() {
-  return isScreenLockRequested;
 }
 
 export function initWakeLock(initialEnabled = true) {
@@ -106,7 +101,7 @@ export function initWakeLock(initialEnabled = true) {
     }
   };
 
-  // Re-acquire lock when user switches tabs, unlocks phone, or returns to PWA
+  // Re-acquire lock when returning to tab/PWA, waking phone, or rotating screen
   document.addEventListener('visibilitychange', reacquireOnResume);
   window.addEventListener('focus', () => {
     if (isScreenLockRequested) requestWakeLock(true);
@@ -114,9 +109,14 @@ export function initWakeLock(initialEnabled = true) {
   window.addEventListener('pageshow', () => {
     if (isScreenLockRequested) requestWakeLock(true);
   });
+  window.addEventListener('orientationchange', () => {
+    if (isScreenLockRequested && document.visibilityState === 'visible') {
+      requestWakeLock(true);
+    }
+  });
 
-  // Mobile browsers often reject Wake Lock before the first user gesture or drop it;
-  // re-acquire transparently on any user interaction whenever it is not currently active.
+  // Mobile browsers often reject Wake Lock before the first user gesture;
+  // acquire transparently on any interaction whenever it is not currently active.
   const reacquireOnGesture = () => {
     if (isScreenLockRequested && !isWakeLockActive()) {
       requestWakeLock(false);
@@ -126,4 +126,17 @@ export function initWakeLock(initialEnabled = true) {
   ['pointerdown', 'touchstart', 'click', 'keydown'].forEach((evt) => {
     window.addEventListener(evt, reacquireOnGesture, { passive: true });
   });
+
+  // Safety heartbeat: periodically ensure lock stays held while app is visible
+  if (!heartbeatInterval) {
+    heartbeatInterval = window.setInterval(() => {
+      if (
+        isScreenLockRequested &&
+        document.visibilityState === 'visible' &&
+        !isWakeLockActive()
+      ) {
+        requestWakeLock(true);
+      }
+    }, 15000);
+  }
 }

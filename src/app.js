@@ -14,20 +14,73 @@ import {
   loadUsedCards,
   saveUsedCards,
   markCardAsUsed,
+  resetUsedCards,
 } from "./utils/storage.js";
-import {
-  initWakeLock,
-  ensureWakeLock,
-  setWakeLockRequested,
-} from "./utils/wakeLock.js";
+import { initWakeLock, ensureWakeLock } from "./utils/wakeLock.js";
 
 const ROUND_SEQUENCE = ["owl", "lark", "blitz", "owl", "lark", "blitz"];
 
-// State references
+const AVATAR_PALETTES = [
+  "bg-[#f59e0b] text-[#13232d]",
+  "bg-[#1d4ed8] text-white",
+  "bg-[#0d9464] text-white",
+  "bg-[#ea580c] text-white",
+  "bg-[#dc2626] text-white",
+  "bg-[#0e7490] text-white",
+  "bg-[#d97706] text-white",
+  "bg-[#0f766e] text-white",
+];
+
+// Crisp domain-authentic SVG icons
+const ICONS = {
+  book: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+  back: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+  home: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+  play: `<svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M6.5 4.8c0-1.1 1.2-1.8 2.2-1.2l11.2 6.8c.9.6.9 1.9 0 2.4L8.7 19.6c-1 .6-2.2-.1-2.2-1.2V4.8z"/></svg>`,
+  pause: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>`,
+  trash: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
+  refresh: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
+  shuffle: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`,
+  trophy: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+  crown: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M3 18h18v2H3v-2zm0-2L5 7l4.5 4.5L12 5l2.5 6.5L19 7l2 9H3z"/></svg>`,
+  users: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  volume: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+  check: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  close: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  star: `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9L12 2.5z"/></svg>`,
+  chevronRight: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+  info: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
+  owl: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><path d="M7 11C7 7.5 10.5 5 16 5C21.5 5 25 7.5 25 11V21C25 24.5 21.5 27 16 27C10.5 27 7 24.5 7 21V11Z" stroke="currentColor" stroke-width="2.4"/><path d="M7 9L10.5 6.5M25 9L21.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12.5" cy="14" r="2.6" fill="currentColor"/><circle cx="19.5" cy="14" r="2.6" fill="currentColor"/><path d="M16 17L14 20H18L16 17Z" fill="currentColor"/></svg>`,
+  lark: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="5.5" fill="currentColor"/><path d="M16 4V7.5M16 24.5V28M4 16H7.5M24.5 16H28M7.5 7.5L10 10M22 22L24.5 24.5M24.5 7.5L22 10M10 22L7.5 24.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  blitz: `<svg class="w-full h-full" viewBox="0 0 32 32" fill="none"><path d="M18 3L7 18H15.5L13.5 29L25 14H16.5L18 3Z" fill="currentColor"/></svg>`,
+  cards: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="12" height="16" rx="2.5"/><path d="M16 7h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8"/></svg>`,
+  vibrate: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect width="8" height="14" x="8" y="5" rx="1.5"/></svg>`,
+  sun: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+  install: `<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+  match: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg>`,
+  unique: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.5L20 10l-4.2 3.8L17 20l-5-3-5 3 1.2-6.2L4 10l5.6-1.5L12 3z"/></svg>`,
+};
+
+// App State
 let settings = loadStoredSettings();
 let state = loadStoredState();
 let timerInterval = null;
+
+// Step & Modal UI States
+let setupStep = 1; // 1 = Players, 2 = Rules & Timer
+let setupStepDir = "next";
+let setupDraftPlayers = null;
+let setupDraftStrictness = null;
+let setupDraftTimer = null;
+let setupNewPlayerDraft = "";
+
+let finishTab = "podium"; // "podium" | "details"
+
 let rulesModalOpen = false;
+let settingsModalOpen = false;
+let decksModalOpen = false;
+let standingsModalOpen = false;
+let roundInfoModalOpen = false;
 let homeConfirmOpen = false;
 let topicChoiceOpen = false;
 let deferredInstallPrompt = null;
@@ -35,6 +88,14 @@ let isAppInstalled = false;
 let isIOSDevice = false;
 let iosInstallModalOpen = false;
 let isOnline = typeof navigator !== "undefined" ? navigator.onLine : true;
+let lastAnimatedCardKey = "";
+let topicChoiceRevealedRound = null;
+let scoringBlitzExpanded = false;
+let pendingCardFlipIn = false;
+let isFlippingCard = false;
+let timeUpOverlayOpen = false;
+let timeUpTimeout = null;
+let shouldCelebrateFinish = false;
 
 function playFeedback(sound = "click", vibration = 35) {
   if (settings.soundEnabled) {
@@ -42,10 +103,35 @@ function playFeedback(sound = "click", vibration = 35) {
     else if (sound === "gong") soundEffects.gong(false, false);
     else if (sound === "fanfare") soundEffects.fanfare(false, false);
     else if (sound === "tick") soundEffects.tick(false);
+    else if (sound === "sparkle") soundEffects.sparkle(false);
+    else if (sound === "flip") soundEffects.flip(false);
   }
   if (settings.vibrationEnabled && vibration) {
     soundEffects.vibrate(vibration);
   }
+}
+
+function syncRoundMood() {
+  if (typeof document === "undefined") return;
+  const mood =
+    state?.screen === "game" && state?.card?.type ? state.card.type : "neutral";
+  document.body.dataset.roundMood = mood;
+  const themeColors = {
+    owl: "#0a1829",
+    lark: "#241610",
+    blitz: "#211017",
+    neutral: "#10232e",
+  };
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute("content", themeColors[mood] || "#10232e");
+  }
+}
+
+function setTimerTensionActive(active) {
+  const edge = document.getElementById("timerTensionEdge");
+  if (!edge) return;
+  edge.classList.toggle("is-active", !!active);
 }
 
 function escapeHtml(str) {
@@ -95,20 +181,14 @@ function drawCard(type, excludeIndices = []) {
 
   let available = [];
   for (let i = 0; i < total; i++) {
-    if (!usedSet.has(i) && !excludeSet.has(i)) {
-      available.push(i);
-    }
+    if (!usedSet.has(i) && !excludeSet.has(i)) available.push(i);
   }
 
-  // If no cards left among unplayed excluding excludeSet
   if (available.length === 0) {
     let unplayed = [];
     for (let i = 0; i < total; i++) {
-      if (!usedSet.has(i)) {
-        unplayed.push(i);
-      }
+      if (!usedSet.has(i)) unplayed.push(i);
     }
-    // If all unique cards in the deck have been completed, reset the cycle
     if (unplayed.length === 0) {
       used[type] = [];
       saveUsedCards(used);
@@ -123,12 +203,8 @@ function drawCard(type, excludeIndices = []) {
     }
   }
 
-  // Pick a random card from available unplayed cards
   const pickedIndex = available[Math.floor(Math.random() * available.length)];
-
-  // Note: Card is NOT marked as used here. Only when round score is fixed and saved!
-  const card = getCardData(type, pickedIndex);
-  return { card };
+  return { card: getCardData(type, pickedIndex) };
 }
 
 function drawTopicChoices(type, excludeIndices = []) {
@@ -140,12 +216,9 @@ function drawTopicChoices(type, excludeIndices = []) {
 
   let available = [];
   for (let i = 0; i < total; i++) {
-    if (!usedSet.has(i) && !excludeSet.has(i)) {
-      available.push(i);
-    }
+    if (!usedSet.has(i) && !excludeSet.has(i)) available.push(i);
   }
 
-  // If fewer than 2 unplayed cards remain in this deck, reset deck history
   if (available.length < 2) {
     used[type] = [];
     saveUsedCards(used);
@@ -158,31 +231,181 @@ function drawTopicChoices(type, excludeIndices = []) {
   }
 
   const shuffled = shuffle(available);
-  const pickedIndices = [shuffled[0], shuffled[1]];
-
-  // Note: Choices are NOT marked as used here.
-  // The host picks one, and only upon round completion it gets saved.
   return {
-    choices: pickedIndices.map((cardIndex) => getCardData(type, cardIndex)),
+    choices: [shuffled[0], shuffled[1]].map((idx) => getCardData(type, idx)),
   };
 }
 
-// Smooth scrolling helper for mobile convenience
-function smoothScrollTo(elementOrId, options = {}) {
-  const { block = "start", behavior = "smooth", delay = 70 } = options;
-  setTimeout(() => {
-    const el =
-      typeof elementOrId === "string"
-        ? document.getElementById(elementOrId)
-        : elementOrId;
-    if (el) {
-      el.scrollIntoView({ behavior, block });
-    }
-  }, delay);
+function getRoundTheme(type) {
+  if (type === "owl") {
+    return {
+      icon: ICONS.owl,
+      cardClass: "deck-card-owl",
+      pipActive: "bg-[#2563eb] text-white border border-[#60a5fa]",
+      badgeText: "text-[#1d4ed8]",
+      goalBannerBg: "bg-[#1d4ed8] border-[#60a5fa]",
+      goalIcon: ICONS.match,
+    };
+  }
+  if (type === "lark") {
+    return {
+      icon: ICONS.lark,
+      cardClass: "deck-card-lark",
+      pipActive: "bg-[#ea580c] text-white border border-[#fdba74]",
+      badgeText: "text-[#c2410c]",
+      goalBannerBg: "bg-[#d9530c] border-[#fdba74]",
+      goalIcon: ICONS.unique,
+    };
+  }
+  return {
+    icon: ICONS.blitz,
+    cardClass: "deck-card-blitz",
+    pipActive: "bg-[#dc2626] text-white border border-[#fca5a5]",
+    badgeText: "text-[#b91c1c]",
+    goalBannerBg: "bg-[#dc2626] border-[#fca5a5]",
+    goalIcon: ICONS.match,
+  };
 }
 
-// Timer tick management
+// Clear, unmistakable writing goal reminder (shown during Timer & Briefing)
+function getWritingGoalCopy(type, isRu) {
+  if (type === "owl") {
+    return {
+      headline: isRu ? "Пишите ПОХОЖИЕ слова" : "Write SIMILAR words",
+      sub: isRu
+        ? "Нужно совпасть с другими игроками"
+        : "Try to match other players",
+      scoringShort: isRu
+        ? "1 очко за каждое совпадение"
+        : "1 pt per matching answer",
+    };
+  }
+  if (type === "lark") {
+    return {
+      headline: isRu
+        ? "Пишите МАКСИМАЛЬНО РАЗНЫЕ слова"
+        : "Write UNIQUE words",
+      sub: isRu ? "Нужно НЕ совпасть ни с кем" : "Avoid matching anyone else",
+      scoringShort: isRu
+        ? "1 очко за каждый уникальный ответ"
+        : "1 pt per unique answer",
+    };
+  }
+  return {
+    headline: isRu ? "Пишите ПОХОЖИЕ слова" : "Write SIMILAR words",
+    sub: isRu
+      ? "По 1 самому очевидному слову на тему"
+      : "1 obvious matching word per category",
+    scoringShort: isRu
+      ? "1 очко за совпадение в каждой теме"
+      : "1 pt per matched category",
+  };
+}
+
+// ============================================================
+// LIVE TIMER LOOP (CIRCULAR SVG RING + BLITZ BAR)
+// ============================================================
 let lastTickedSecond = null;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 92;
+
+function updateTimerVisuals(left) {
+  const timerEl = document.getElementById("timerDisplay");
+  const ringEl = document.getElementById("timerRingProgress");
+  const ringWrapEl = document.getElementById("timerRingWrap");
+  const barEl = document.getElementById("timerLinearBar");
+  const duration = Math.max(1, state?.timerDuration || 60);
+  const ratio = Math.max(0, Math.min(1, left / duration));
+  const isUrgent = left <= 10 && left > 0;
+  const isCritical = left <= 5 && left > 0;
+  const strokeColor = isCritical
+    ? "#ef4444"
+    : isUrgent
+      ? "#f87171"
+      : ratio < 0.35
+        ? "#fbbf24"
+        : "#ffd84d";
+
+  setTimerTensionActive(isCritical);
+
+  if (timerEl) {
+    timerEl.textContent = formatTime(left);
+    if (isUrgent) {
+      timerEl.classList.add("text-[#fca5a5]", "anim-timer-urgent");
+      timerEl.classList.remove("text-white");
+    } else {
+      timerEl.classList.add("text-white");
+      timerEl.classList.remove("text-[#fca5a5]", "anim-timer-urgent");
+    }
+  }
+
+  if (ringWrapEl) {
+    ringWrapEl.classList.toggle("anim-ring-urgent", isCritical);
+  }
+
+  if (ringEl) {
+    const offset = RING_CIRCUMFERENCE * (1 - ratio);
+    ringEl.style.strokeDashoffset = String(offset);
+    ringEl.style.stroke = strokeColor;
+  }
+
+  if (barEl) {
+    barEl.style.transform = `scaleX(${ratio})`;
+    barEl.style.backgroundColor = strokeColor;
+  }
+}
+
+function dismissTimeUpOverlay() {
+  if (timeUpTimeout) {
+    clearTimeout(timeUpTimeout);
+    timeUpTimeout = null;
+  }
+  timeUpOverlayOpen = false;
+  const el = document.getElementById("timeUpOverlay");
+  if (el) el.innerHTML = "";
+}
+
+function renderTimeUpOverlay() {
+  const el = document.getElementById("timeUpOverlay");
+  if (!el) return;
+  if (!timeUpOverlayOpen) {
+    el.innerHTML = "";
+    return;
+  }
+  const isRu = settings.language === "ru";
+  el.innerHTML = `
+    <div id="timeUpBackdrop" class="fixed inset-0 z-[9997] flex items-center justify-center p-5 bg-[#09151c]/88 anim-modal-backdrop cursor-pointer">
+      <div class="w-full max-w-sm rounded-[28px] bg-gradient-to-b from-[#dc2626] to-[#991b1b] border-3 border-[#ffd84d] p-7 text-center text-white shadow-2xl anim-timeup-pop space-y-3">
+        <div class="w-16 h-16 mx-auto hex-crest bg-[#ffd84d] text-[#13232d] flex items-center justify-center shadow-lg">
+          <span class="font-display font-black text-3xl leading-none">!</span>
+        </div>
+        <h2 class="font-display font-black text-3xl tracking-tight leading-none uppercase">
+          ${escapeHtml(isRu ? "Время вышло!" : "Time’s up!")}
+        </h2>
+        <p class="font-display font-bold text-base text-[#fef08a]">
+          ${escapeHtml(isRu ? "Ручки на стол — сверяем листочки" : "Pens down — time to compare!")}
+        </p>
+        <div class="pt-1 text-xs font-semibold text-white/80">
+          ${escapeHtml(isRu ? "Нажмите, чтобы перейти к подсчёту" : "Tap anywhere to score")}
+        </div>
+      </div>
+    </div>
+  `;
+  document
+    .getElementById("timeUpBackdrop")
+    ?.addEventListener("click", () => {
+      playFeedback("click", 30);
+      dismissTimeUpOverlay();
+    });
+}
+
+function showTimeUpOverlay() {
+  dismissTimeUpOverlay();
+  timeUpOverlayOpen = true;
+  renderTimeUpOverlay();
+  timeUpTimeout = window.setTimeout(() => {
+    dismissTimeUpOverlay();
+  }, 1600);
+}
 
 function startTimerLoop() {
   if (timerInterval) clearInterval(timerInterval);
@@ -195,6 +418,7 @@ function startTimerLoop() {
       state.phase !== "timer" ||
       !state.timerEndsAt
     ) {
+      setTimerTensionActive(false);
       if (timerInterval) {
         clearInterval(timerInterval);
         timerInterval = null;
@@ -205,21 +429,18 @@ function startTimerLoop() {
     const now = Date.now();
     const left = Math.max(0, Math.ceil((state.timerEndsAt - now) / 1000));
 
-    // Audio ticking and tactile vibration per exact second transition
     if (left !== lastTickedSecond) {
       lastTickedSecond = left;
-
       if (left <= 10 && left > 0) {
         soundEffects.tick(!settings.soundEnabled, left <= 5);
       }
-
-      // Tactile vibration in the last 3 seconds (3, 2, 1)
       if (left <= 3 && left > 0 && settings.vibrationEnabled) {
         soundEffects.vibrate(80);
       }
     }
 
     if (left <= 0) {
+      setTimerTensionActive(false);
       if (timerInterval) {
         clearInterval(timerInterval);
         timerInterval = null;
@@ -231,28 +452,18 @@ function startTimerLoop() {
       state.phase = "scoring";
       state.timerEndsAt = null;
       state.remaining = 0;
+      scoringBlitzExpanded = false;
       saveStoredState(state);
       render();
-      smoothScrollTo("scoringSection", { block: "start", delay: 120 });
+      showTimeUpOverlay();
     } else {
       state.remaining = left;
       saveStoredState(state);
-      const timerEl = document.getElementById("timerDisplay");
-      if (timerEl) {
-        timerEl.textContent = formatTime(left);
-        if (left <= 10) {
-          timerEl.classList.add("text-[#f29a79]", "scale-102");
-          timerEl.classList.remove("text-white");
-        } else {
-          timerEl.classList.add("text-white");
-          timerEl.classList.remove("text-[#f29a79]", "scale-102");
-        }
-      }
+      updateTimerVisuals(left);
     }
   }, 250);
 }
 
-// Global speech synthesis
 function speakCurrentPrompt() {
   if (
     typeof window === "undefined" ||
@@ -279,7 +490,141 @@ function speakCurrentPrompt() {
   }
 }
 
-// Main Render Function
+// ============================================================
+// HEADER (CLEAN, SOLID, ZERO DUPLICATION)
+// ============================================================
+function renderHeader(t) {
+  const leftSlot = document.getElementById("headerLeftSlot");
+  const centerSlot = document.getElementById("headerCenterSlot");
+  const langBtn = document.getElementById("langBtn");
+  const settingsBtn = document.getElementById("settingsBtn");
+  const isRu = settings.language === "ru";
+
+  if (langBtn) {
+    langBtn.textContent = isRu ? "RU" : "EN";
+    langBtn.title = isRu ? "Switch to English" : "Переключить на русский";
+  }
+
+  if (settingsBtn) {
+    settingsBtn.title = isRu ? "Настройки" : "Settings";
+    settingsBtn.setAttribute("aria-label", isRu ? "Настройки" : "Settings");
+  }
+
+  const screen = state?.screen || "home";
+
+  if (leftSlot) {
+    if (screen === "home") {
+      leftSlot.innerHTML = `
+        <button id="headerRulesBtn" type="button"
+          class="tile-btn h-10 px-3 gap-1.5 text-xs sm:text-sm font-display font-bold text-white cursor-pointer">
+          <span class="text-[#ffd84d]">${ICONS.book}</span>
+          <span class="whitespace-nowrap">${escapeHtml(isRu ? "Правила" : "Rules")}</span>
+        </button>
+      `;
+      document
+        .getElementById("headerRulesBtn")
+        ?.addEventListener("click", () => {
+          playFeedback("click", 35);
+          rulesModalOpen = true;
+          renderRulesModal(translations[settings.language]);
+        });
+    } else if (screen === "setup") {
+      leftSlot.innerHTML = `
+        <button id="headerBackBtn" type="button"
+          class="tile-btn w-10 h-10 text-white cursor-pointer"
+          aria-label="${escapeHtml(t.backBtn)}">
+          ${ICONS.back}
+        </button>
+      `;
+      document
+        .getElementById("headerBackBtn")
+        ?.addEventListener("click", () => {
+          playFeedback("click", 35);
+          if (setupStep > 1) {
+            setupStep = 1;
+            setupStepDir = "back";
+            render();
+          } else {
+            if (state) state.screen = "home";
+            render();
+          }
+        });
+    } else {
+      leftSlot.innerHTML = `
+        <button id="headerHomeBtn" type="button"
+          class="tile-btn w-10 h-10 text-white cursor-pointer"
+          aria-label="${escapeHtml(t.homeBtn)}">
+          ${ICONS.home}
+        </button>
+      `;
+      document
+        .getElementById("headerHomeBtn")
+        ?.addEventListener("click", () => {
+          playFeedback("click", 35);
+          if (screen === "finish") {
+            state.screen = "home";
+            saveStoredState(state);
+            render();
+          } else {
+            homeConfirmOpen = true;
+            renderHomeConfirm(translations[settings.language]);
+          }
+        });
+    }
+  }
+
+  if (centerSlot) {
+    if (screen === "home") {
+      centerSlot.innerHTML = "";
+    } else if (screen === "setup") {
+      centerSlot.innerHTML = `
+        <div class="leading-tight">
+          <div class="font-display font-extrabold text-sm sm:text-base text-white truncate">
+            ${escapeHtml(
+              setupStep === 1
+                ? isRu
+                  ? "Игроки"
+                  : "Players"
+                : isRu
+                  ? "Настройки партии"
+                  : "Game rules",
+            )}
+          </div>
+          <div class="mt-1 flex items-center justify-center gap-1.5">
+            <span class="h-1.5 w-7 rounded-full ${setupStep === 1 ? "bg-[#ffd84d]" : "bg-[#2c5266]"} transition-colors"></span>
+            <span class="h-1.5 w-7 rounded-full ${setupStep === 2 ? "bg-[#ffd84d]" : "bg-[#2c5266]"} transition-colors"></span>
+          </div>
+        </div>
+      `;
+    } else if (screen === "game" && state) {
+      const hostPlayer =
+        state.players?.[state.round % state.players.length] ||
+        state.players?.[0];
+      centerSlot.innerHTML = `
+        <div class="leading-tight">
+          <div class="font-display font-extrabold text-sm sm:text-base text-white truncate">
+            ${escapeHtml(isRu ? `Раунд ${state.round + 1} из 6` : `Round ${state.round + 1} of 6`)}
+          </div>
+          ${
+            hostPlayer
+              ? `<div class="text-[11px] font-semibold text-[#9fc2d4] truncate">${escapeHtml(isRu ? `Ведущий: ${hostPlayer.name}` : `Host: ${hostPlayer.name}`)}</div>`
+              : ""
+          }
+        </div>
+      `;
+    } else if (screen === "finish") {
+      centerSlot.innerHTML = `
+        <div class="font-display font-extrabold text-sm sm:text-base text-white truncate">
+          ${escapeHtml(isRu ? "Итоги партии" : "Final Results")}
+        </div>
+      `;
+    }
+  }
+}
+
+// ============================================================
+// MAIN RENDER ORCHESTRATOR
+// ============================================================
 export function render() {
   const t = translations[settings.language];
   document.documentElement.lang = settings.language;
@@ -288,67 +633,20 @@ export function render() {
       ? "SiXeS — Board Game Assistant"
       : "Совпадение — SiXeS Помощник";
 
-  const metaDesc = document.querySelector('meta[name="description"]');
-  if (metaDesc) {
-    metaDesc.setAttribute(
-      "content",
-      settings.language === "en"
-        ? "Offline assistant for the SiXeS party game. Prompts, timer, and scoring on paper sheets."
-        : "Офлайн-помощник для настольной игры «Совпадение» (SiXeS). Карточки, таймер и подсчёт очков.",
-    );
+  syncRoundMood();
+
+  if (
+    !state ||
+    state.screen !== "game" ||
+    state.phase !== "timer" ||
+    state.remaining > 5 ||
+    state.remaining <= 0
+  ) {
+    setTimerTensionActive(false);
   }
 
-  const soundBtn = document.getElementById("soundBtn");
-  if (soundBtn) {
-    const isSound = settings.soundEnabled;
-    soundBtn.title = isSound ? t.soundOn : t.soundOff;
-    soundBtn.setAttribute("aria-pressed", isSound ? "true" : "false");
-    soundBtn.className = `min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2 rounded-lg sm:rounded-xl active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
-      isSound
-        ? "text-[#e3c174] bg-[#e3c174]/15 border border-[#e3c174]/40 hover:bg-[#e3c174]/25 shadow-2xs"
-        : "text-white/40 hover:text-white/70 hover:bg-white/10 border border-transparent"
-    }`;
-    soundBtn.innerHTML = isSound
-      ? `<svg class="w-4 h-4 text-[#e3c174]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z"/></svg>`
-      : `<svg class="w-4 h-4 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/><path stroke-linecap="round" stroke-linejoin="round" d="M17 14l4-4m0 4l-4-4"/></svg>`;
-  }
+  renderHeader(t);
 
-  const vibrateBtn = document.getElementById("vibrateBtn");
-  if (vibrateBtn) {
-    const isVibrate = settings.vibrationEnabled;
-    vibrateBtn.title = isVibrate ? t.vibrationOn : t.vibrationOff;
-    vibrateBtn.setAttribute("aria-pressed", isVibrate ? "true" : "false");
-    vibrateBtn.className = `min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2 rounded-lg sm:rounded-xl active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
-      isVibrate
-        ? "text-[#e3c174] bg-[#e3c174]/15 border border-[#e3c174]/40 hover:bg-[#e3c174]/25 shadow-2xs"
-        : "text-white/40 hover:text-white/70 hover:bg-white/10 border border-transparent"
-    }`;
-    vibrateBtn.innerHTML = isVibrate
-      ? `<svg class="w-4 h-4 text-[#e3c174]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/><rect width="8" height="14" x="8" y="5" rx="1"/></svg>`
-      : `<svg class="w-4 h-4 text-white/40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="2" x2="22" y1="2" y2="22"/><rect width="8" height="14" x="8" y="5" rx="1"/></svg>`;
-  }
-
-  const wakeLockBtn = document.getElementById("wakeLockBtn");
-  if (wakeLockBtn) {
-    const isAwake = settings.screenWakeEnabled !== false;
-    wakeLockBtn.title = isAwake ? t.screenWakeOn : t.screenWakeOff;
-    wakeLockBtn.setAttribute("aria-pressed", isAwake ? "true" : "false");
-    wakeLockBtn.className = `min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] p-1.5 sm:p-2 rounded-lg sm:rounded-xl active:scale-95 transition-all flex items-center justify-center cursor-pointer ${
-      isAwake
-        ? "text-[#e3c174] bg-[#e3c174]/15 border border-[#e3c174]/40 hover:bg-[#e3c174]/25 shadow-2xs"
-        : "text-white/40 hover:text-white/70 hover:bg-white/10 border border-transparent"
-    }`;
-    wakeLockBtn.innerHTML = isAwake
-      ? `<svg class="w-4 h-4 text-[#e3c174]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>`
-      : `<svg class="w-4 h-4 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>`;
-  }
-
-  const langBtn = document.getElementById("langBtn");
-  if (langBtn) {
-    langBtn.textContent = settings.language === "ru" ? "EN" : "RU";
-  }
-
-  // Render Main Content
   const app = document.getElementById("app");
   if (!app) return;
 
@@ -365,410 +663,160 @@ export function render() {
     renderFinishScreen(app, t);
   }
 
-  // Render Rules & PWA Modals
+  renderSettingsModal(t);
+  renderDecksModal(t);
+  renderStandingsModal(t);
+  renderRoundInfoModal(t);
   renderRulesModal(t);
   renderHomeConfirm(t);
   topicChoiceOpen = !!(state?.screen === "game" && state.topicChoices?.length);
   renderTopicChoice(t);
   renderIOSInstallModal(t);
+  renderTimeUpOverlay();
   renderOfflineToast(t);
 }
 
-function renderTopicChoice(t) {
-  const modal = document.getElementById("topicChoiceModal");
-  if (!modal) return;
-  if (!state?.topicChoices?.length) {
-    modal.innerHTML = "";
-    modal.style.display = "none";
-    modal.style.zIndex = "";
-    return;
-  }
-  const isRu = settings.language === "ru";
-  const type = state.card.type;
-  const host =
-    state.players?.[state.round % state.players.length] || state.players?.[0];
-  // Ensure the overlay is a direct child of document.body with the absolute highest z-index 9999
-  if (modal.parentElement !== document.body) document.body.appendChild(modal);
-  modal.style.display = "block";
-  modal.style.position = "fixed";
-  modal.style.inset = "0";
-  modal.style.zIndex = "9999";
-  modal.style.pointerEvents = "auto";
-
-  modal.innerHTML = `
-    <div class="fixed inset-0 flex items-center justify-center overflow-y-auto p-3 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200" style="z-index: 9999 !important;">
-      <section class="my-auto w-full max-w-lg overflow-hidden rounded-2xl sm:rounded-3xl border border-[#dfdfd6] bg-[#fffefa] text-[#18231f] shadow-2xl relative" style="z-index: 10000 !important; max-width: 400px; " role="dialog" aria-modal="true" aria-labelledby="topicChoiceTitle">
-        <div class="bg-[#13231d] px-5 py-5 text-white sm:px-6">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="text-[10px] font-bold uppercase tracking-wider text-[#98a79d]">${escapeHtml(t[`${type}Name`])} · ${escapeHtml(t.roundBadge.replace("{current}", String(state.round + 1)).replace("{total}", "6"))}</p>
-              <h2 id="topicChoiceTitle" class="mt-1 text-xl font-extrabold">${isRu ? "Выберите тему раунда" : "Choose this round’s topic"}</h2>
-            </div>
-            <button id="topicLanguageBtn" type="button" class="min-h-[36px] shrink-0 rounded-full border border-white/25 bg-white/10 px-3 text-[11px] font-extrabold tracking-wider text-white transition-colors hover:bg-white/20 cursor-pointer" aria-label="${isRu ? "Switch language to English" : "Переключить язык на русский"}">${isRu ? "EN" : "RU"}</button>
-          </div>
-          <p class="mt-1 text-xs leading-relaxed text-[#c1ccc4]">${isRu ? "Ведущий выбирает одну из двух тем. Вторая не будет использована в этой партии." : "The host chooses one of two topics. The other will not be used in this game."}</p>
-          ${host ? `<div class="mt-3 inline-flex items-center gap-2 rounded-full border border-[#e3c174]/30 bg-[#e3c174]/10 px-3 py-1.5 text-sm font-bold text-[#f0d998]"><span aria-hidden="true">👑</span><span>${isRu ? "Ведущий:" : "Host:"} ${escapeHtml(host.name)}</span></div>` : ""}
-        </div>
-        <div class="space-y-3 p-4 sm:p-5">
-          <div class="space-y-2 sm:space-y-2.5">
-            ${state.topicChoices
-              .map(
-                (choice, index) => `
-              <button type="button" data-topic-index="${index}" class="group flex min-h-[76px] w-full items-center gap-3 rounded-xl border border-[#dce3da] bg-[#f5f7f3] p-4 text-left transition-all hover:border-[#31594b] hover:bg-[#eef3ee] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#31594b] cursor-pointer">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#31594b] text-sm font-black text-white">${index + 1}</span>
-                <span class="text-base font-extrabold uppercase leading-snug">${escapeHtml(choice.title)}</span>
-                <span class="ml-auto text-[#31594b] opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true">→</span>
-              </button>
-            `,
-              )
-              .join("")}
-          </div>
-
-          <div class="pt-2 border-t border-[#edf0eb]">
-            <button type="button" id="replaceTopicChoicesBtn" class="w-full min-h-[46px] rounded-xl border border-[#dce3da] hover:border-[#31594b] bg-white hover:bg-[#eef3ee] active:scale-[0.99] font-extrabold text-xs sm:text-sm text-[#31594b] flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs">
-              <span class="text-base">↻</span>
-              <span>${escapeHtml(t.replaceTopicChoices || (isRu ? "🎲 Заменить карточки (вытянуть другие темы)" : "🎲 Replace cards (draw other topics)"))}</span>
-            </button>
-          </div>
-        </div>
-      </section>
-    </div>
-  `;
-
-  document.getElementById("topicLanguageBtn")?.addEventListener("click", () => {
-    settings.language = settings.language === "ru" ? "en" : "ru";
-    saveStoredSettings(settings);
-    if (state?.card)
-      state.card = getCardData(state.card.type, state.card.cardIndex);
-    if (state?.topicChoices) {
-      state.topicChoices = state.topicChoices.map((choice) =>
-        getCardData(choice.type, choice.cardIndex),
-      );
-    }
-    saveStoredState(state);
-    playFeedback("click", 35);
-    render();
-  });
-
-  document
-    .getElementById("replaceTopicChoicesBtn")
-    ?.addEventListener("click", () => {
-      playFeedback("click", 45);
-      const currentIndices = state.topicChoices.map((c) => c.cardIndex);
-      const newDraw = drawTopicChoices(type, currentIndices);
-      state.topicChoices = newDraw.choices;
-      state.card = newDraw.choices[0];
-      saveStoredState(state);
-      renderTopicChoice(translations[settings.language]);
-    });
-
-  modal.querySelectorAll("[data-topic-index]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.card = state.topicChoices[Number(button.dataset.topicIndex)];
-      state.topicChoices = null;
-      topicChoiceOpen = false;
-      modal.style.display = "none";
-      modal.innerHTML = "";
-      saveStoredState(state);
-      playFeedback("click", 45);
-      render();
-    });
-  });
-}
-
-function renderHomeConfirm(t) {
-  const modal = document.getElementById("homeConfirmModal");
-  if (!modal) return;
-  if (!homeConfirmOpen) {
-    modal.innerHTML = "";
-    modal.style.display = "none";
-    modal.style.zIndex = "";
-    return;
-  }
-
-  // Ensure the overlay is a direct child of document.body with z-index 9998
-  if (modal.parentElement !== document.body) document.body.appendChild(modal);
-  modal.style.display = "block";
-  modal.style.position = "fixed";
-  modal.style.inset = "0";
-  modal.style.zIndex = "9998";
-  modal.style.pointerEvents = "auto";
-
-  const isRu = settings.language === "ru";
-  modal.innerHTML = `
-    <div class="fixed inset-0 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200" style="z-index: 9998 !important;" data-home-dismiss>
-      <section class="w-full max-w-sm overflow-hidden rounded-2xl border border-[#dfdfd6] bg-[#fffefa] text-[#18231f] shadow-2xl animate-in zoom-in-95 duration-200 relative" style="z-index: 9998 !important;" role="alertdialog" aria-modal="true" aria-labelledby="homeConfirmTitle" aria-describedby="homeConfirmText">
-        <div class="flex items-center gap-3 bg-[#13231d] px-5 py-4 text-white">
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#e3c174]/40 bg-[#e3c174]/15 text-xl text-[#e3c174]" aria-hidden="true">⌂</span>
-          <div>
-            <p class="text-[10px] font-bold uppercase tracking-wider text-[#98a79d]">SiXeS</p>
-            <h2 id="homeConfirmTitle" class="text-base font-extrabold">${isRu ? "Вернуться в начало?" : "Return to the beginning?"}</h2>
-          </div>
-        </div>
-        <p id="homeConfirmText" class="px-5 py-5 text-sm leading-relaxed text-[#47534b]">${isRu ? "Текущий экран игры будет закрыт. Вы сможете продолжить сохранённую игру с главного экрана." : "The current game screen will close. You can resume your saved game from the home screen."}</p>
-        <div class="flex flex-col-reverse gap-2 border-t border-[#dfdfd6] bg-[#f6f5f0] p-4 sm:flex-row sm:justify-end">
-          <button id="cancelHomeBtn" type="button" class="min-h-[46px] rounded-xl border border-[#d5d9d2] bg-white px-5 py-2.5 text-sm font-bold text-[#31594b] transition-colors hover:bg-[#f5f7f3] active:scale-95 cursor-pointer">${isRu ? "Остаться" : "Stay here"}</button>
-          <button id="confirmHomeBtn" type="button" class="min-h-[46px] rounded-xl bg-[#31594b] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#25483b] active:scale-95 cursor-pointer">${isRu ? "В начало" : "Go to home"}</button>
-        </div>
-      </section>
-    </div>
-  `;
-
-  const close = () => {
-    playFeedback("click", 30);
-    homeConfirmOpen = false;
-    modal.style.display = "none";
-    modal.style.zIndex = "";
-    modal.innerHTML = "";
-  };
-  modal
-    .querySelector("[data-home-dismiss]")
-    ?.addEventListener("click", (event) => {
-      if (event.target === event.currentTarget) close();
-    });
-  document.getElementById("cancelHomeBtn")?.addEventListener("click", close);
-  document.getElementById("confirmHomeBtn")?.addEventListener("click", () => {
-    playFeedback("click", 45);
-    homeConfirmOpen = false;
-    modal.style.display = "none";
-    modal.style.zIndex = "";
-    modal.innerHTML = "";
-    if (timerInterval) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-    }
-    if (state) {
-      state.screen = "home";
-      state.phase = "setup";
-      state.timerEndsAt = null;
-      saveStoredState(state);
-    }
-    render();
-  });
-  document.getElementById("cancelHomeBtn")?.focus();
-}
-
-// Screen: Home
+// ============================================================
+// SCREEN 1: HOME (CLEAN, SOLID, ZERO DUPLICATES, ZERO SCROLL)
+// ============================================================
 function renderHomeScreen(container, t) {
-  const hasActiveGame = state && state.screen === "game";
-  const players = state?.players || [];
-  const sortedPlayers = [...players].sort(
-    (a, b) => b.score - a.score || b.bonus - a.bonus,
+  const isRu = settings.language === "ru";
+  const hasActiveGame = !!(
+    state &&
+    state.players &&
+    state.players.length >= 3 &&
+    state.card
   );
-  const usedCards = loadUsedCards();
-  const owlTotal = decksRU.owl.length;
-  const larkTotal = decksRU.lark.length;
-  const blitzTotal = decksRU.blitz.length;
-  const owlRemain = Math.max(
-    0,
-    owlTotal - (usedCards.owl ? usedCards.owl.length : 0),
-  );
-  const larkRemain = Math.max(
-    0,
-    larkTotal - (usedCards.lark ? usedCards.lark.length : 0),
-  );
-  const blitzRemain = Math.max(
-    0,
-    blitzTotal - (usedCards.blitz ? usedCards.blitz.length : 0),
-  );
+  const canInstallPWA =
+    !isAppInstalled && (!!deferredInstallPrompt || isIOSDevice);
 
   container.innerHTML = `
-    <div class="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-8 space-y-5 sm:space-y-7 animate-in fade-in duration-200">
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-1">
-        <div class="space-y-1.5">
-          <h1 class="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-[#18231f] font-serif leading-tight break-words">
-            ${escapeHtml(t.heroTitle)}
-          </h1>
-          <p class="text-xs sm:text-sm text-[#616c64] max-w-xl leading-relaxed break-words">
-            ${escapeHtml(t.heroSub)}
-          </p>
+    <div class="flex-1 flex flex-col justify-between max-w-lg lg:max-w-2xl w-full mx-auto px-4 sm:px-6 pt-4 pb-7 min-h-[calc(100dvh-61px)] anim-screen">
+      <!-- Center Hero Crest -->
+      <div class="flex-1 flex flex-col items-center justify-center text-center py-4">
+        <div class="anim-crest-float relative mb-6">
+          <div class="w-24 h-24 sm:w-28 sm:h-28 hex-crest bg-gradient-to-b from-[#ffe26a] via-[#f5b014] to-[#d97706] p-[3.5px] shadow-[0_18px_38px_rgba(5,14,20,0.45)] flex items-center justify-center">
+            <div class="w-full h-full hex-crest bg-[#16303d] flex items-center justify-center">
+              <span class="font-display font-black text-5xl sm:text-6xl text-[#ffd84d] leading-none drop-shadow-[0_3px_0_rgba(0,0,0,0.4)]">
+                6
+              </span>
+            </div>
+          </div>
+          <!-- 3 Distinct Round Badges (Sapphire Owl, Sunrise Lark, Crimson Blitz) -->
+          <span class="absolute -top-1 -left-3.5 w-8 h-8 rounded-xl bg-[#1d4ed8] border-2 border-[#60a5fa] text-white p-1.5 shadow-md -rotate-12">
+            ${ICONS.owl}
+          </span>
+          <span class="absolute -top-1 -right-3.5 w-8 h-8 rounded-xl bg-[#ea580c] border-2 border-[#fdba74] text-[#fef08a] p-1.5 shadow-md rotate-12">
+            ${ICONS.lark}
+          </span>
+          <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-8 h-8 rounded-xl bg-[#dc2626] border-2 border-[#fca5a5] text-white p-1.5 shadow-md">
+            ${ICONS.blitz}
+          </span>
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2 sm:gap-3 shrink-0">
-          ${
-            hasActiveGame
-              ? `
-            <button id="resumeGameBtn" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-xl bg-[#31594b] hover:bg-[#25483b] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#31594b]/20 transition-all cursor-pointer">
-              <span>↻</span>
-              <span>${escapeHtml(t.resumeGame)}</span>
-            </button>
-            <button id="newGameBtn" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-3 rounded-xl bg-[#e8ebe5] hover:bg-[#dde1d9] text-[#18231f] font-bold text-xs sm:text-sm transition-colors cursor-pointer">
-              <span>${escapeHtml(t.newGame)}</span>
-            </button>
-          `
-              : `
-            <button id="startGameBtn" class="inline-flex items-center justify-center gap-2 px-6 py-2.5 sm:py-3 rounded-xl bg-[#31594b] hover:bg-[#25483b] text-white font-bold text-xs sm:text-sm shadow-md shadow-[#31594b]/20 transition-all cursor-pointer">
-              <span>▶</span>
-              <span>${escapeHtml(t.startGame)}</span>
-            </button>
-          `
-          }
-        </div>
+        <h1 class="font-display font-black text-4xl sm:text-5xl tracking-tight text-white leading-none text-balance">
+          ${isRu ? "СОВпадение" : "SiXeS"}
+        </h1>
+        <p class="mt-3 text-sm sm:text-base font-medium text-[#b8d4e3] max-w-sm leading-relaxed text-balance">
+          ${escapeHtml(t.heroSub)}
+        </p>
       </div>
 
-      ${
-        hasActiveGame
-          ? `
-        <div class="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl bg-linear-to-r from-[#192722] to-[#121f1a] text-white border border-[#2d4239] shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-[#e3c174]/15 border border-[#e3c174]/30 flex items-center justify-center text-[#e3c174] shrink-0 font-bold">
-              ↻
-            </div>
-            <div class="min-w-0">
-              <p class="text-[10px] sm:text-xs uppercase tracking-wider text-[#aeb9b2] font-bold truncate">
-                ${escapeHtml(t.savedGameBanner)}
-              </p>
-              <h3 class="font-extrabold text-sm sm:text-base leading-snug truncate">
-                ${escapeHtml(t.roundOf.replace("{current}", String(state.round + 1)).replace("{total}", "6"))} · ${escapeHtml(t[`${state.card?.type || "owl"}Name`])}
-              </h3>
-              <p class="text-[11px] sm:text-xs text-[#aeb9b2] truncate">
+      <!-- Bottom Thumb-Zone Actions (No duplicated Rules/Decks row!) -->
+      <div class="space-y-3 pt-2">
+        ${
+          hasActiveGame
+            ? `
+          <div class="surface-dark-card p-3.5 sm:p-4 flex items-center justify-between gap-3">
+            <div id="bannerResumeArea" class="min-w-0 flex-1 text-left cursor-pointer">
+              <div class="text-[11px] font-display font-bold uppercase tracking-wider text-[#ffd84d]">
+                ${escapeHtml(isRu ? "Незавершённая партия" : "Saved game")}
+              </div>
+              <div class="font-display font-extrabold text-sm sm:text-base text-white truncate">
+                ${escapeHtml(isRu ? `Раунд ${state.round + 1} из 6` : `Round ${state.round + 1} of 6`)} · ${escapeHtml(t[`${state.card?.type || "owl"}Name`])}
+              </div>
+              <div class="text-xs font-medium text-[#9fc2d4] truncate">
                 ${escapeHtml(t.playersCount.replace("{count}", String(state.players.length)))}
-                ${sortedPlayers.length > 0 ? ` · ${escapeHtml(t.leaderPreview.replace("{name}", sortedPlayers[0].name).replace("{score}", String(sortedPlayers[0].score)))}` : ""}
-              </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="homeStandingsBtn" type="button"
+                class="w-11 h-11 rounded-2xl bg-[#24485c] hover:bg-[#2d5870] active:scale-95 text-[#ffd84d] flex items-center justify-center transition-all cursor-pointer"
+                title="${escapeHtml(t.currentStandings)}" aria-label="${escapeHtml(t.currentStandings)}">
+                ${ICONS.trophy}
+              </button>
+              <button id="bannerResumeBtn" type="button"
+                class="w-11 h-11 rounded-2xl bg-[#ffd84d] hover:bg-[#ffe270] active:scale-95 text-[#13232d] flex items-center justify-center shadow-sm transition-all cursor-pointer"
+                aria-label="${escapeHtml(t.resumeGame)}">
+                ${ICONS.play}
+              </button>
+              <button id="discardSavedBtn" type="button"
+                class="w-11 h-11 rounded-2xl bg-[#24485c] hover:bg-[#dc2626] active:scale-95 text-[#9fc2d4] hover:text-white flex items-center justify-center transition-all cursor-pointer"
+                title="${escapeHtml(t.newGame)}" aria-label="${escapeHtml(t.newGame)}">
+                ${ICONS.trash}
+              </button>
             </div>
           </div>
-          <button id="bannerResumeBtn" class="w-full sm:w-auto px-4 py-2 rounded-lg sm:rounded-xl bg-[#e3c174] hover:bg-[#d8b564] text-[#111c19] font-extrabold text-[11px] sm:text-xs uppercase tracking-wider transition-colors cursor-pointer shrink-0 text-center">
-            ${escapeHtml(t.resumeGame)}
+        `
+            : ""
+        }
+
+        <button id="startGameBtn" type="button"
+          class="btn-gold-3d w-full min-h-[60px] px-6 py-3.5 font-display font-black text-base sm:text-lg uppercase tracking-wide flex items-center justify-center gap-2.5 cursor-pointer">
+          ${ICONS.play}
+          <span>${escapeHtml(t.startGame)}</span>
+        </button>
+
+        ${
+          canInstallPWA
+            ? `
+          <button id="homeInstallBtn" type="button"
+            class="tile-btn w-full min-h-[46px] px-4 gap-2 text-xs sm:text-sm font-display font-bold text-white cursor-pointer">
+            <span class="text-[#ffd84d]">${ICONS.install}</span>
+            <span>${escapeHtml(t.installApp)}</span>
           </button>
-        </div>
-      `
-          : ""
-      }
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-        <div class="md:col-span-2 bg-[#fffefa] border border-[#dfdfd6] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3 sm:space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="font-extrabold text-base sm:text-lg text-[#18231f] flex items-center gap-2">
-              <span>🃏</span>
-              <span>${escapeHtml(t.decksTitle.replace("{count}", String(owlTotal)))}</span>
-            </h2>
-            <button id="homeRulesBtn" class="text-xs font-bold text-[#31594b] hover:underline flex items-center gap-1 cursor-pointer">
-              <span>📖</span>
-              <span>${escapeHtml(t.howToPlay)}</span>
-            </button>
-          </div>
-
-          <div class="grid gap-2">
-            <div class="flex items-start gap-2.5 p-2 sm:p-2.5 rounded-xl border border-[#e1e5ee] bg-[#f8faff] hover:border-[#b0c0dd] transition-colors">
-              <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#e9edf6] text-[#495f8c] font-black text-sm sm:text-base flex items-center justify-center shrink-0 mt-0.5">
-                ${escapeHtml(t.owlShort)}
-              </div>
-              <div class="flex-1 min-w-0 space-y-0.5">
-                <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                  <h3 class="font-extrabold text-xs sm:text-sm text-[#243555] break-words">${escapeHtml(t.owlName)}</h3>
-                  <span class="text-[10px] sm:text-[11px] font-bold px-1.5 py-0.2 rounded-md bg-[#e9edf6] text-[#495f8c] shrink-0" title="${escapeHtml(t.deckCycleNotice.replace("{count}", String(owlTotal)))}">
-                    ${escapeHtml(t.promptsCount.replace("{count}", String(owlTotal)))} · ${escapeHtml(t.cardsLeft.replace("{left}", String(owlRemain)))}
-                  </span>
-                </div>
-                <p class="text-[11px] sm:text-xs text-[#526382] leading-snug break-words hyphens-auto whitespace-normal">
-                  ${escapeHtml(t.owlDesc)}
-                </p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-2.5 p-2 sm:p-2.5 rounded-xl border border-[#eedecb] bg-[#fffaf4] hover:border-[#d9b895] transition-colors">
-              <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#f7e9d9] text-[#9a6325] font-black text-sm sm:text-base flex items-center justify-center shrink-0 mt-0.5">
-                ${escapeHtml(t.larkShort)}
-              </div>
-              <div class="flex-1 min-w-0 space-y-0.5">
-                <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                  <h3 class="font-extrabold text-xs sm:text-sm text-[#66390f] break-words">${escapeHtml(t.larkName)}</h3>
-                  <span class="text-[10px] sm:text-[11px] font-bold px-1.5 py-0.2 rounded-md bg-[#f7e9d9] text-[#9a6325] shrink-0" title="${escapeHtml(t.deckCycleNotice.replace("{count}", String(larkTotal)))}">
-                    ${escapeHtml(t.promptsCount.replace("{count}", String(larkTotal)))} · ${escapeHtml(t.cardsLeft.replace("{left}", String(larkRemain)))}
-                  </span>
-                </div>
-                <p class="text-[11px] sm:text-xs text-[#6e5135] leading-snug break-words hyphens-auto whitespace-normal">
-                  ${escapeHtml(t.larkDesc)}
-                </p>
-              </div>
-            </div>
-
-            <div class="flex items-start gap-2.5 p-2 sm:p-2.5 rounded-xl border border-[#e7daee] bg-[#fbf8fd] hover:border-[#caaedd] transition-colors">
-              <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#eee6f4] text-[#77528b] font-black text-sm sm:text-base flex items-center justify-center shrink-0 mt-0.5">
-                ${escapeHtml(t.blitzShort)}
-              </div>
-              <div class="flex-1 min-w-0 space-y-0.5">
-                <div class="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                  <h3 class="font-extrabold text-xs sm:text-sm text-[#4e2965] break-words">${escapeHtml(t.blitzName)}</h3>
-                  <span class="text-[10px] sm:text-[11px] font-bold px-1.5 py-0.2 rounded-md bg-[#eee6f4] text-[#77528b] shrink-0" title="${escapeHtml(t.deckCycleNotice.replace("{count}", String(blitzTotal)))}">
-                    ${escapeHtml(t.blitzPromptsCount.replace("{count}", String(blitzTotal)))} · ${escapeHtml(t.cardsLeft.replace("{left}", String(blitzRemain)))}
-                  </span>
-                </div>
-                <p class="text-[11px] sm:text-xs text-[#68497a] leading-snug break-words hyphens-auto whitespace-normal">
-                  ${escapeHtml(t.blitzDesc)}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="bg-[#192722] text-white border border-[#2d4239] rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col justify-between">
-          <div>
-            <h2 class="font-extrabold text-base sm:text-lg flex items-center gap-2 mb-3 text-[#e3c174]">
-              ${sortedPlayers.length > 0 ? `<span>🏆 ${escapeHtml(t.currentStandings)}</span>` : `<span>🎲 ${escapeHtml(t.gettingReady)}</span>`}
-            </h2>
-
-            ${
-              sortedPlayers.length > 0
-                ? `
-              <div class="space-y-2">
-                ${sortedPlayers
-                  .slice(0, 5)
-                  .map(
-                    (player, idx) => `
-                  <div class="flex items-center justify-between py-1.5 border-b border-white/10 last:border-0 text-xs sm:text-sm">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <span class="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-white/10 text-white/70 text-[10px] sm:text-xs flex items-center justify-center font-bold shrink-0">
-                        ${idx + 1}
-                      </span>
-                      <span class="font-semibold truncate">${escapeHtml(player.name)}</span>
-                    </div>
-                    <div class="flex items-center gap-2.5 shrink-0">
-                      <span class="text-[11px] text-[#aeb9b2]">${player.bonus} ${escapeHtml(t.bonusShort)}</span>
-                      <span class="font-extrabold text-sm sm:text-base text-[#e3c174]">${player.score}</span>
-                    </div>
-                  </div>
-                `,
-                  )
-                  .join("")}
-              </div>
-            `
-                : `
-              <div class="space-y-2.5 text-xs text-[#aeb9b2] leading-relaxed break-words">
-                <p>${escapeHtml(t.readyDesc)}</p>
-
-              </div>
-            `
-            }
-          </div>
-
-          <div class="pt-4">
-            <button id="sideRulesBtn" class="w-full py-2 px-3 rounded-xl border border-white/20 hover:bg-white/10 text-white font-bold text-[11px] sm:text-xs uppercase tracking-wider transition-colors cursor-pointer text-center">
-              ${escapeHtml(t.rulesBtn)}
-            </button>
-          </div>
-        </div>
+        `
+            : ""
+        }
       </div>
     </div>
   `;
 
-  // Attach event handlers
   document.getElementById("startGameBtn")?.addEventListener("click", () => {
     playFeedback("click", 45);
+    ensureWakeLock();
+    const lastParty = loadLastPartyPlayers();
+    const defaultPlayers = isRu
+      ? ["Игрок 1", "Игрок 2", "Игрок 3", "Игрок 4"]
+      : ["Player 1", "Player 2", "Player 3", "Player 4"];
+
+    setupDraftPlayers =
+      state?.players && state.players.length >= 3
+        ? state.players.map((p) => p.name)
+        : lastParty.length >= 3
+          ? [...lastParty]
+          : [...defaultPlayers];
+    setupDraftStrictness = state?.strictness || settings.defaultStrictness;
+    setupDraftTimer = state?.timerDuration || settings.defaultTimerSeconds;
+    setupNewPlayerDraft = "";
+    setupStep = 1;
+    setupStepDir = "next";
+
     state = {
       screen: "setup",
       phase: "briefing",
       round: 0,
-      strictness: settings.defaultStrictness,
-      timerDuration: settings.defaultTimerSeconds,
-      remaining: settings.defaultTimerSeconds,
+      strictness: setupDraftStrictness,
+      timerDuration: setupDraftTimer,
+      remaining: setupDraftTimer,
       timerEndsAt: null,
-      players: [],
-      card: null,
+      players: state?.players || [],
+      card: state?.card || null,
       piles: { owl: [], lark: [], blitz: [] },
       topicChoices: null,
-      draftScores: {},
-      history: [],
+      draftScores: state?.draftScores || {},
+      history: state?.history || [],
       startedAt: Date.now(),
       updatedAt: Date.now(),
     };
@@ -777,6 +825,7 @@ function renderHomeScreen(container, t) {
 
   const handleResume = () => {
     playFeedback("click", 45);
+    ensureWakeLock();
     if (state) {
       state.screen = "game";
       saveStoredState(state);
@@ -785,856 +834,1125 @@ function renderHomeScreen(container, t) {
   };
 
   document
-    .getElementById("resumeGameBtn")
-    ?.addEventListener("click", handleResume);
-  document
     .getElementById("bannerResumeBtn")
     ?.addEventListener("click", handleResume);
+  document
+    .getElementById("bannerResumeArea")
+    ?.addEventListener("click", handleResume);
 
-  document.getElementById("newGameBtn")?.addEventListener("click", () => {
-    playFeedback("click", 40);
-    if (state) {
-      state.screen = "setup";
-      render();
-    }
+  document.getElementById("homeStandingsBtn")?.addEventListener("click", () => {
+    playFeedback("click", 35);
+    standingsModalOpen = true;
+    renderStandingsModal(t);
   });
 
-  const openRules = () => {
-    playFeedback("click", 35);
-    rulesModalOpen = true;
-    renderRulesModal(t);
-  };
+  document.getElementById("discardSavedBtn")?.addEventListener("click", () => {
+    playFeedback("click", 40);
+    state = null;
+    saveStoredState(null);
+    render();
+  });
 
-  document.getElementById("homeRulesBtn")?.addEventListener("click", openRules);
-  document.getElementById("sideRulesBtn")?.addEventListener("click", openRules);
   document.getElementById("homeInstallBtn")?.addEventListener("click", () => {
     playFeedback("click", 40);
     triggerPWAInstall();
   });
 }
 
-// Screen: Setup
+// ============================================================
+// SCREEN 2: 2-STEP SETUP WIZARD (STEP 1: PLAYERS, STEP 2: RULES)
+// ============================================================
 function renderSetupScreen(container, t) {
+  const isRu = settings.language === "ru";
   const pastPlayers = loadPastPlayers();
   const lastPartyPlayers = loadLastPartyPlayers();
-  const defaultPlayers =
-    settings.language === "ru"
-      ? ["Игрок 1", "Игрок 2", "Игрок 3", "Игрок 4"]
-      : ["Player 1", "Player 2", "Player 3", "Player 4"];
+  const defaultPlayers = isRu
+    ? ["Игрок 1", "Игрок 2", "Игрок 3", "Игрок 4"]
+    : ["Player 1", "Player 2", "Player 3", "Player 4"];
 
-  let playerNames =
-    state?.players && state.players.length >= 3
-      ? state.players.map((p) => p.name)
-      : lastPartyPlayers.length >= 3
-        ? [...lastPartyPlayers]
-        : defaultPlayers;
+  if (!setupDraftPlayers || setupDraftPlayers.length < 3) {
+    setupDraftPlayers =
+      state?.players && state.players.length >= 3
+        ? state.players.map((p) => p.name)
+        : lastPartyPlayers.length >= 3
+          ? [...lastPartyPlayers]
+          : [...defaultPlayers];
+  }
+  if (!setupDraftStrictness) {
+    setupDraftStrictness = state?.strictness || settings.defaultStrictness;
+  }
+  if (!setupDraftTimer) {
+    setupDraftTimer = state?.timerDuration || settings.defaultTimerSeconds;
+  }
 
-  let strictness = state?.strictness || settings.defaultStrictness;
-  let timerSeconds = state?.timerDuration || settings.defaultTimerSeconds;
+  const animClass =
+    setupStepDir === "back" ? "anim-step-back" : "anim-step-next";
 
-  function renderSetupBody(focusIdx = null) {
+  if (setupStep === 1) {
+    renderSetupStep1Players(container, t, pastPlayers, animClass);
+  } else {
+    renderSetupStep2Settings(container, t, animClass);
+  }
+}
+
+function renderSetupStep1Players(container, t, pastPlayers, animClass) {
+  const isRu = settings.language === "ru";
+
+  function paintStep1(focusIdx = null) {
     container.innerHTML = `
-      <div class="max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-7 animate-in fade-in duration-200">
-        <div class="space-y-1 mb-4 sm:mb-6">
-          <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#717b73]">
-            ${escapeHtml(t.appName)} · ${escapeHtml(t.setupTitle)}
-          </p>
-          <h1 class="text-xl sm:text-3xl font-extrabold text-[#18231f] tracking-tight font-serif break-words">
-            ${escapeHtml(t.setupTitle)}
-          </h1>
-          <p class="text-xs text-[#616c64] break-words">
-            ${escapeHtml(t.setupSub)}
-          </p>
+      <div class="flex-1 flex flex-col justify-between max-w-xl w-full mx-auto px-3.5 sm:px-6 pt-3 pb-5 min-h-[calc(100dvh-61px)] gap-3.5 ${animClass}">
+        <div class="paper-card flex-1 min-h-0 flex flex-col p-4 sm:p-5 overflow-hidden">
+          <!-- Card Header -->
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#ebe2ce] shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-[#195f7a]">${ICONS.users}</span>
+              <h2 class="font-display font-extrabold text-base sm:text-lg text-[#18262f] tabular-nums">
+                ${escapeHtml(t.playersLabel)} (${setupDraftPlayers.length}/8)
+              </h2>
+            </div>
+            <button type="button" id="shuffleBtn"
+              class="min-h-[36px] px-3 rounded-xl bg-[#e7f2f6] hover:bg-[#d5e8ef] active:scale-95 text-[#14536b] font-display font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shrink-0">
+              ${ICONS.shuffle}
+              <span>${escapeHtml(t.shuffleOrderBtn)}</span>
+            </button>
+          </div>
+
+          <datalist id="pastPlayersDatalist">
+            ${pastPlayers.map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
+          </datalist>
+
+          <!-- Player List -->
+          <div id="playerInputsList" class="flex-1 overflow-y-auto py-3 space-y-2 pr-0.5 min-h-0">
+            ${setupDraftPlayers
+              .map(
+                (name, index) => `
+              <div class="flex items-center gap-2.5 p-1.5 pl-2.5 rounded-2xl bg-[#f5f1e7] border border-[#e6decb] focus-within:border-[#195f7a] focus-within:bg-white transition-colors">
+                <span class="w-8 h-8 rounded-xl font-display font-black text-sm flex items-center justify-center shrink-0 ${AVATAR_PALETTES[index % AVATAR_PALETTES.length]}">
+                  ${index + 1}
+                </span>
+                <input
+                  type="text"
+                  maxlength="24"
+                  value="${escapeHtml(name)}"
+                  list="pastPlayersDatalist"
+                  data-player-idx="${index}"
+                  placeholder="${escapeHtml(t.playerPlaceholder)} ${index + 1}"
+                  class="player-input-item flex-1 min-w-0 min-h-[40px] px-1 bg-transparent text-sm sm:text-base font-bold text-[#18262f] focus:outline-none"
+                  required
+                />
+                ${
+                  setupDraftPlayers.length > 3
+                    ? `
+                  <button type="button" data-remove-idx="${index}"
+                    class="w-9 h-9 rounded-xl text-[#8b9ba6] hover:text-[#dc2626] hover:bg-[#fef2f2] active:scale-90 flex items-center justify-center transition-all cursor-pointer shrink-0"
+                    title="${escapeHtml(t.removePlayer)}" aria-label="${escapeHtml(t.removePlayer)}">
+                    ${ICONS.trash}
+                  </button>
+                `
+                    : `<div class="w-2 shrink-0"></div>`
+                }
+              </div>
+            `,
+              )
+              .join("")}
+          </div>
+
+          <!-- Single-Row Recent Players Strip -->
+          ${
+            pastPlayers.length > 0
+              ? `
+            <div class="pt-2.5 pb-1 border-t border-[#ebe2ce] shrink-0">
+              <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <span class="text-[11px] font-bold text-[#6c7f8c] shrink-0 mr-1">${escapeHtml(isRu ? "Недавние:" : "Recent:")}</span>
+                ${pastPlayers
+                  .map((pastName) => {
+                    const isSelected = setupDraftPlayers.some(
+                      (n) =>
+                        n.trim().toLowerCase() ===
+                        pastName.trim().toLowerCase(),
+                    );
+                    return `
+                    <button type="button" data-pick-past="${escapeHtml(pastName)}"
+                      class="min-h-[32px] px-2.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all active:scale-95 cursor-pointer flex items-center gap-1 ${
+                        isSelected
+                          ? "bg-[#e3f7ee] text-[#0b754f] border border-[#9ce2c5]"
+                          : "bg-[#ebf3f6] hover:bg-[#d9e9ef] text-[#174d63] border border-[#cde0e8]"
+                      }">
+                      <span>${isSelected ? "✓" : "+"}</span>
+                      <span>${escapeHtml(pastName)}</span>
+                    </button>
+                  `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          `
+              : ""
+          }
+
+          <!-- Quick Add Bar -->
+          ${
+            setupDraftPlayers.length < 8
+              ? `
+            <div class="flex items-center gap-2 pt-2.5 border-t border-[#ebe2ce] shrink-0">
+              <input
+                id="quickAddPlayerInput"
+                type="text"
+                maxlength="24"
+                value="${escapeHtml(setupNewPlayerDraft)}"
+                list="pastPlayersDatalist"
+                placeholder="${escapeHtml(isRu ? "Имя нового игрока..." : "New player name...")}"
+                class="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-2xl bg-[#f5f1e7] border-2 border-[#e6decb] focus:border-[#195f7a] focus:bg-white text-sm font-semibold text-[#18262f] placeholder:text-[#7f919e] focus:outline-none transition-colors"
+              />
+              <button type="button" id="addPlayerBtn"
+                class="btn-ocean-3d min-h-[44px] px-4 font-display font-extrabold text-sm flex items-center justify-center gap-1 shrink-0 cursor-pointer whitespace-nowrap">
+                <span>+</span>
+                <span>${escapeHtml(isRu ? "Добавить" : "Add")}</span>
+              </button>
+            </div>
+          `
+              : ""
+          }
+
+          <div id="setupError" class="hidden mt-2.5 p-2.5 rounded-xl bg-[#fef2f2] border border-[#fecaca] text-[#b91c1c] text-xs font-bold shrink-0"></div>
         </div>
 
-        <form id="setupForm" class="space-y-4 sm:space-y-5">
-          <div class="bg-[#fffefa] border border-[#dfdfd6] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
-            <div class="flex items-center justify-between">
-              <label class="font-extrabold text-xs sm:text-sm text-[#18231f] flex items-center gap-1.5 sm:gap-2">
-                <span>👥</span>
-                <span>${escapeHtml(t.playersLabel)}</span>
-                <span class="text-[11px] font-normal text-[#717b73]">${escapeHtml(t.minMaxPlayers)}</span>
-              </label>
-
-              ${
-                playerNames.length >= 3
-                  ? `
-                <button type="button" id="shuffleBtn" class="text-[11px] sm:text-xs font-bold text-[#31594b] hover:underline flex items-center gap-1 cursor-pointer">
-                  <span>🔀</span>
-                  <span>${escapeHtml(t.shuffleOrderBtn)}</span>
-                </button>
-              `
-                  : ""
-              }
-            </div>
-
-            <datalist id="pastPlayersDatalist">
-              ${pastPlayers.map((name) => `<option value="${escapeHtml(name)}"></option>`).join("")}
-            </datalist>
-
-            <div id="playerInputsList" class="grid gap-2 sm:gap-2.5">
-              ${playerNames
-                .map(
-                  (name, index) => `
-                <div class="flex items-center gap-2">
-                  <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#eef1ed] text-[#47534b] font-bold text-xs flex items-center justify-center shrink-0">
-                    ${index + 1}
-                  </span>
-                  <input
-                    type="text"
-                    maxlength="24"
-                    value="${escapeHtml(name)}"
-                    list="pastPlayersDatalist"
-                    data-player-idx="${index}"
-                    placeholder="${escapeHtml(t.playerPlaceholder)} ${index + 1}"
-                    class="player-input-item flex-1 min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[#d6dad3] bg-[#fbfbfa] text-xs sm:text-sm text-[#18231f] font-medium focus:outline-hidden focus:border-[#31594b] focus:bg-white transition-all shadow-2xs"
-                    required
-                  />
-                  ${
-                    playerNames.length > 3
-                      ? `
-                    <button type="button" data-remove-idx="${index}" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#b65342] hover:bg-[#faeeec] rounded-xl transition-colors cursor-pointer shrink-0 font-bold active:scale-95" title="${escapeHtml(t.removePlayer)}">
-                      ✕
-                    </button>
-                  `
-                      : ""
-                  }
-                </div>
-              `,
-                )
-                .join("")}
-            </div>
-
-            ${
-              playerNames.length < 8
-                ? `
-              <button type="button" id="addPlayerBtn" class="w-full min-h-[46px] py-2.5 rounded-xl border border-dashed border-[#b6c2b9] hover:border-[#31594b] hover:bg-[#31594b]/5 text-[#31594b] font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-98">
-                <span>＋</span>
-                <span>${escapeHtml(t.addPlayer)}</span>
-              </button>
-            `
-                : ""
-            }
-
-            ${
-              pastPlayers.length > 0
-                ? `
-              <div class="pt-3 border-t border-[#edf0eb] space-y-2">
-                <div class="flex items-center justify-between text-[11px] font-bold text-[#516056]">
-                  <span class="flex items-center gap-1.5">
-                    <span>🕒</span>
-                    <span>${escapeHtml(t.pastPlayersTitle)}</span>
-                  </span>
-                  <span class="text-[10px] text-[#818f85] font-medium">${escapeHtml(t.addPastPlayerHint)}</span>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                  ${pastPlayers
-                    .map((pastName) => {
-                      const isSelected = playerNames.some(
-                        (n) =>
-                          n.trim().toLowerCase() ===
-                          pastName.trim().toLowerCase(),
-                      );
-                      return `
-                      <button type="button" data-pick-past="${escapeHtml(pastName)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition-all active:scale-95 cursor-pointer flex items-center gap-1 ${isSelected ? "bg-[#e2e7e0] text-[#717b73] cursor-default" : "bg-[#eef1ed] hover:bg-[#dce3da] text-[#224337] border border-[#d0d7cf]"}">
-                        <span>${isSelected ? "✓" : "＋"}</span>
-                        <span>${escapeHtml(pastName)}</span>
-                      </button>
-                    `;
-                    })
-                    .join("")}
-                </div>
-              </div>
-            `
-                : ""
-            }
-
-            <div id="setupError" class="hidden p-3 rounded-xl bg-[#fdf2f2] border border-[#f5c6c6] text-[#9b2c2c] text-xs font-semibold"></div>
-          </div>
-
-          <div class="bg-[#fffefa] border border-[#dfdfd6] rounded-2xl p-4 sm:p-5 shadow-2xs space-y-2.5">
-            <label class="font-extrabold text-xs sm:text-sm text-[#18231f] block">
-              ${escapeHtml(t.strictnessLabel)}
-            </label>
-            <div class="grid gap-2">
-              ${[
-                {
-                  id: "high",
-                  title: t.strictnessHigh,
-                  desc: t.strictnessHighDesc,
-                },
-                {
-                  id: "medium",
-                  title: t.strictnessMed,
-                  desc: t.strictnessMedDesc,
-                },
-                {
-                  id: "low",
-                  title: t.strictnessLow,
-                  desc: t.strictnessLowDesc,
-                },
-              ]
-                .map(
-                  (opt) => `
-                <div data-strictness="${opt.id}" class="strictness-option min-h-[50px] p-2.5 sm:p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5 active:scale-99 ${strictness === opt.id ? "border-[#31594b] bg-[#31594b]/8 shadow-2xs ring-1 ring-[#31594b]" : "border-[#dfdfd6] bg-white hover:border-[#b8c2ba]"}">
-                  <div class="w-5 h-5 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${strictness === opt.id ? "border-[#31594b] bg-[#31594b] text-white font-bold text-xs" : "border-[#c2c8c4] bg-white"}">
-                    ${strictness === opt.id ? "✓" : ""}
-                  </div>
-                  <div class="min-w-0">
-                    <h3 class="font-bold text-xs sm:text-sm text-[#18231f] leading-snug break-words">${escapeHtml(opt.title)}</h3>
-                    <p class="text-[10px] sm:text-xs text-[#5a645e] mt-0.5 leading-relaxed break-words">${escapeHtml(opt.desc)}</p>
-                  </div>
-                </div>
-              `,
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <div class="bg-[#fffefa] border border-[#dfdfd6] rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div>
-              <label class="font-extrabold text-xs sm:text-sm text-[#18231f] flex items-center gap-1.5">
-                <span>⏱️</span>
-                <span>${escapeHtml(t.timerLengthLabel)}</span>
-              </label>
-              <p class="text-[11px] text-[#717b73] mt-0.5 break-words">
-                ${escapeHtml(t.timerRuleStandard)}
-              </p>
-            </div>
-            <div class="flex gap-2">
-              ${[45, 60, 90]
-                .map(
-                  (sec) => `
-                <button type="button" data-timer-sec="${sec}" class="timer-btn min-h-[44px] min-w-[56px] px-3.5 py-2 rounded-xl font-bold text-xs transition-all active:scale-95 cursor-pointer ${timerSeconds === sec ? "bg-[#31594b] text-white shadow-2xs" : "bg-[#eef1ed] text-[#47534b] hover:bg-[#e2e7e0]"}">
-                  ${sec} ${escapeHtml(t.secondsSuffix)}
-                </button>
-              `,
-                )
-                .join("")}
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between gap-3 pt-1">
-            <button type="button" id="setupBackBtn" class="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#e8ebe5] hover:bg-[#dde1d9] active:scale-95 text-[#18231f] font-bold text-xs sm:text-sm flex items-center gap-1.5 transition-all cursor-pointer">
-              <span>←</span>
-              <span>${escapeHtml(t.backBtn)}</span>
-            </button>
-
-            <button type="submit" class="flex-1 sm:flex-none min-h-[46px] px-6 py-2.5 rounded-xl bg-[#31594b] hover:bg-[#25483b] active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md shadow-[#31594b]/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
-              <span>▶</span>
-              <span>${escapeHtml(t.beginGameBtn)}</span>
-            </button>
-          </div>
-        </form>
+        <!-- Bottom CTA -->
+        <button id="setupNextStepBtn" type="button"
+          class="btn-gold-3d w-full min-h-[56px] px-6 font-display font-black text-base uppercase tracking-wide flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+          <span>${escapeHtml(isRu ? "Далее: настройки" : "Next: rules")}</span>
+          <span>→</span>
+        </button>
       </div>
     `;
 
-    // Bind inputs
     container.querySelectorAll(".player-input-item").forEach((input) => {
       input.addEventListener("input", (e) => {
-        const target = e.target;
-        const idx = Number(target.dataset.playerIdx);
-        playerNames[idx] = target.value;
+        setupDraftPlayers[Number(e.target.dataset.playerIdx)] = e.target.value;
       });
+    });
+
+    const quickInput = document.getElementById("quickAddPlayerInput");
+    quickInput?.addEventListener("input", (e) => {
+      setupNewPlayerDraft = e.target.value;
+    });
+    quickInput?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        document.getElementById("addPlayerBtn")?.click();
+      }
     });
 
     container.querySelectorAll("[data-remove-idx]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
-        const target = e.currentTarget;
-        const idx = Number(target.dataset.removeIdx);
-        playerNames.splice(idx, 1);
+        setupDraftPlayers.splice(Number(e.currentTarget.dataset.removeIdx), 1);
         playFeedback("click", 30);
-        renderSetupBody();
+        paintStep1();
       });
     });
 
     document.getElementById("addPlayerBtn")?.addEventListener("click", () => {
-      if (playerNames.length >= 8) return;
-      const num = playerNames.length + 1;
-      playerNames.push(
-        settings.language === "ru" ? `Игрок ${num}` : `Player ${num}`,
+      if (setupDraftPlayers.length >= 8) return;
+      const draft = setupNewPlayerDraft.trim();
+      const num = setupDraftPlayers.length + 1;
+      setupDraftPlayers.push(
+        draft || (isRu ? `Игрок ${num}` : `Player ${num}`),
       );
+      setupNewPlayerDraft = "";
       playFeedback("click", 35);
-      renderSetupBody(playerNames.length - 1);
+      paintStep1(draft ? null : setupDraftPlayers.length - 1);
     });
 
     document.getElementById("shuffleBtn")?.addEventListener("click", () => {
       playFeedback("click", 40);
-      playerNames = shuffle(playerNames);
-      renderSetupBody();
-    });
-
-    container.querySelectorAll(".strictness-option").forEach((opt) => {
-      opt.addEventListener("click", (e) => {
-        const target = e.currentTarget;
-        strictness = target.dataset.strictness;
-        playFeedback("click", 30);
-        renderSetupBody();
-      });
-    });
-
-    container.querySelectorAll(".timer-btn").forEach((btn) => {
-      btn.addEventListener("click", (e) => {
-        const target = e.currentTarget;
-        timerSeconds = Number(target.dataset.timerSec);
-        playFeedback("click", 30);
-        renderSetupBody();
-      });
-    });
-
-    document.getElementById("setupSoundBtn")?.addEventListener("click", () => {
-      unlockAudio();
-      settings.soundEnabled = !settings.soundEnabled;
-      saveStoredSettings(settings);
-      if (settings.soundEnabled) {
-        soundEffects.click(false);
-      }
-      if (settings.vibrationEnabled) {
-        soundEffects.vibrate(40);
-      }
-      renderSetupBody();
-    });
-
-    document
-      .getElementById("setupVibrationBtn")
-      ?.addEventListener("click", () => {
-        settings.vibrationEnabled = !settings.vibrationEnabled;
-        saveStoredSettings(settings);
-        if (settings.soundEnabled) {
-          soundEffects.click(false);
-        }
-        if (settings.vibrationEnabled) {
-          soundEffects.vibrate(60);
-        }
-        renderSetupBody();
-      });
-
-    document.getElementById("setupBackBtn")?.addEventListener("click", () => {
-      playFeedback("click", 35);
-      if (state) state.screen = "home";
-      render();
+      setupDraftPlayers = shuffle(setupDraftPlayers);
+      paintStep1();
     });
 
     container.querySelectorAll("[data-pick-past]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         const pastName = e.currentTarget.dataset.pickPast;
         if (!pastName) return;
-        const isSelected = playerNames.some(
+        const isSelected = setupDraftPlayers.some(
           (n) => n.trim().toLowerCase() === pastName.trim().toLowerCase(),
         );
         if (isSelected) {
-          const idx = playerNames.findIndex(
+          const idx = setupDraftPlayers.findIndex(
             (n) => n.trim().toLowerCase() === pastName.trim().toLowerCase(),
           );
           if (idx !== -1) {
-            if (playerNames.length > 3) {
-              playerNames.splice(idx, 1);
-            } else {
-              playerNames[idx] =
-                settings.language === "ru"
-                  ? `Игрок ${idx + 1}`
-                  : `Player ${idx + 1}`;
-            }
+            if (setupDraftPlayers.length > 3) setupDraftPlayers.splice(idx, 1);
+            else
+              setupDraftPlayers[idx] = isRu
+                ? `Игрок ${idx + 1}`
+                : `Player ${idx + 1}`;
             playFeedback("click", 30);
-            renderSetupBody();
+            paintStep1();
+          }
+          return;
+        }
+        playFeedback("click", 35);
+        const defIdx = setupDraftPlayers.findIndex(
+          (n) => n.trim().length > 0 && isDefaultPlayerName(n.trim()),
+        );
+        const emptyIdx = setupDraftPlayers.findIndex((n) => !n.trim());
+        if (defIdx !== -1) setupDraftPlayers[defIdx] = pastName;
+        else if (emptyIdx !== -1) setupDraftPlayers[emptyIdx] = pastName;
+        else if (setupDraftPlayers.length < 8) setupDraftPlayers.push(pastName);
+        paintStep1();
+      });
+    });
+
+    document
+      .getElementById("setupNextStepBtn")
+      ?.addEventListener("click", () => {
+        if (setupNewPlayerDraft.trim() && setupDraftPlayers.length < 8) {
+          setupDraftPlayers.push(setupNewPlayerDraft.trim());
+          setupNewPlayerDraft = "";
+        }
+        const cleaned = setupDraftPlayers.map((n) => n.trim()).filter(Boolean);
+        const errorEl = document.getElementById("setupError");
+
+        if (cleaned.length < 3) {
+          if (settings.vibrationEnabled) soundEffects.vibrate([80, 50, 80]);
+          if (errorEl) {
+            errorEl.textContent = t.validationMinPlayers;
+            errorEl.classList.remove("hidden");
+          }
+          return;
+        }
+        if (
+          new Set(cleaned.map((n) => n.toLowerCase())).size !== cleaned.length
+        ) {
+          if (settings.vibrationEnabled) soundEffects.vibrate([80, 50, 80]);
+          if (errorEl) {
+            errorEl.textContent = t.validationUniqueNames;
+            errorEl.classList.remove("hidden");
           }
           return;
         }
 
-        playFeedback("click", 35);
-        // 1st priority: replace default placeholder names (Игрок N / Player N)
-        const defaultNameIdx = playerNames.findIndex((n) => {
-          const trimmed = n.trim();
-          return trimmed.length > 0 && isDefaultPlayerName(trimmed);
-        });
-        // 2nd priority: replace empty input slots
-        const emptySlotIdx = playerNames.findIndex((n) => !n.trim());
-
-        if (defaultNameIdx !== -1) {
-          playerNames[defaultNameIdx] = pastName;
-          renderSetupBody();
-        } else if (emptySlotIdx !== -1) {
-          playerNames[emptySlotIdx] = pastName;
-          renderSetupBody();
-        } else if (playerNames.length < 8) {
-          playerNames.push(pastName);
-          renderSetupBody();
-        }
+        setupDraftPlayers = cleaned;
+        playFeedback("click", 45);
+        setupStep = 2;
+        setupStepDir = "next";
+        render();
       });
-    });
-
-    document.getElementById("setupForm")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const cleaned = playerNames.map((n) => n.trim()).filter(Boolean);
-      const errorEl = document.getElementById("setupError");
-
-      if (cleaned.length < 3) {
-        if (settings.vibrationEnabled) {
-          soundEffects.vibrate([80, 50, 80]);
-        }
-        if (errorEl) {
-          errorEl.textContent = t.validationMinPlayers;
-          errorEl.classList.remove("hidden");
-          smoothScrollTo(errorEl, { block: "center" });
-        }
-        return;
-      }
-
-      const lower = cleaned.map((n) => n.toLowerCase());
-      if (new Set(lower).size !== cleaned.length) {
-        if (settings.vibrationEnabled) {
-          soundEffects.vibrate([80, 50, 80]);
-        }
-        if (errorEl) {
-          errorEl.textContent = t.validationUniqueNames;
-          errorEl.classList.remove("hidden");
-          smoothScrollTo(errorEl, { block: "center" });
-        }
-        return;
-      }
-
-      playFeedback("click", 60);
-      saveLastPartyPlayers(cleaned);
-      savePastPlayers(cleaned);
-      ensureWakeLock();
-
-      // Start game
-      const initialPlayers = cleaned.map((name, i) => ({
-        id: `p_${Date.now()}_${i}`,
-        name,
-        score: 0,
-        bonus: 0,
-      }));
-
-      const firstType = ROUND_SEQUENCE[0];
-      const topicDraw = drawTopicChoices(firstType);
-      const card = topicDraw.choices[0];
-
-      const draftScores = {};
-      initialPlayers.forEach((p) => {
-        draftScores[p.id] = { points: 0, bonus: false };
-      });
-
-      state = {
-        screen: "game",
-        phase: "briefing",
-        round: 0,
-        strictness,
-        timerDuration: timerSeconds,
-        remaining: timerSeconds,
-        timerEndsAt: null,
-        players: initialPlayers,
-        card,
-        piles: null,
-        topicChoices: topicDraw.choices,
-        draftScores,
-        history: [],
-        startedAt: Date.now(),
-        updatedAt: Date.now(),
-      };
-
-      saveStoredState(state);
-      render();
-    });
 
     if (typeof focusIdx === "number") {
       setTimeout(() => {
         const inputs = container.querySelectorAll(".player-input-item");
-        const targetInput = inputs[focusIdx];
-        if (targetInput) {
-          targetInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          targetInput.focus();
-          targetInput.select();
+        const target = inputs[focusIdx];
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          target.focus();
+          target.select();
         }
-      }, 50);
+      }, 40);
     }
   }
 
-  renderSetupBody();
+  paintStep1();
 }
 
-// Screen: Game
-function renderGameScreen(container, t) {
-  if (!state || !state.card) return;
+function renderSetupStep2Settings(container, t, animClass) {
+  const isRu = settings.language === "ru";
+  const usedCards = loadUsedCards();
+  const totalAll =
+    decksRU.owl.length + decksRU.lark.length + decksRU.blitz.length;
+  const remainAll =
+    Math.max(0, decksRU.owl.length - (usedCards.owl?.length || 0)) +
+    Math.max(0, decksRU.lark.length - (usedCards.lark?.length || 0)) +
+    Math.max(0, decksRU.blitz.length - (usedCards.blitz?.length || 0));
 
-  const r = state.round;
-  const card = state.card;
-  const roundType = card.type;
-  const strictness = state.strictness;
-  const hostPlayer =
-    state.players[r % state.players.length] || state.players[0];
-  const isBriefing = state.phase === "briefing";
-  const isTimer = state.phase === "timer";
-  const isScoring = state.phase === "scoring";
-  const isLastRound = r === 5;
+  const strictnessOptions = [
+    {
+      id: "high",
+      shortTitle: isRu ? "Высокая" : "Strict",
+      shortSub: isRu ? "Точные слова" : "Exact only",
+      desc: t.strictnessHighDesc,
+    },
+    {
+      id: "medium",
+      shortTitle: isRu ? "Средняя" : "Medium",
+      shortSub: isRu ? "Синонимы" : "Synonyms",
+      desc: t.strictnessMedDesc,
+    },
+    {
+      id: "low",
+      shortTitle: isRu ? "Свободная" : "Relaxed",
+      shortSub: isRu ? "Близкие" : "Close terms",
+      desc: t.strictnessLowDesc,
+    },
+  ];
 
-  const typeBadgeStyles = {
-    owl: "bg-[#e9edf6] text-[#2e4776] border-[#c9d4e8]",
-    lark: "bg-[#f7e9d9] text-[#7a4611] border-[#e7cfb6]",
-    blitz: "bg-[#eee6f4] text-[#59336e] border-[#dbcae6]",
-  };
+  const hasSavedScores = !!(
+    state?.players && state.players.some((p) => p.score > 0)
+  );
 
-  container.innerHTML = `
-    <div id="gameScreenTop" class="max-w-4xl mx-auto px-3 sm:px-4 py-3 sm:py-5 space-y-3.5 sm:space-y-6 animate-in fade-in duration-200">
-      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 bg-[#fffefa] border border-[#dfdfd6] rounded-xl sm:rounded-2xl p-2.5 sm:px-4 sm:py-3 shadow-2xs">
-        <div class="flex items-center gap-1 sm:gap-1.5 w-full sm:w-auto justify-between sm:justify-start overflow-x-auto pb-0.5">
-          ${[0, 1, 2, 3, 4, 5]
-            .map((idx) => {
-              const isDone = idx < r;
-              const isCurrent = idx === r;
-              const roundTypeIcon =
-                idx % 3 === 0 ? "🦉" : idx % 3 === 1 ? "🐦" : "⚡";
-              return `
-              <div class="flex items-center gap-1 px-2 py-1 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold transition-all shrink-0 ${isCurrent ? "bg-[#31594b] text-white shadow-2xs ring-1 sm:ring-2 ring-[#31594b]/20 scale-102" : isDone ? "bg-[#d6e3db] text-[#224337]" : "bg-[#e8eae6] text-[#78827a]"}" title="${escapeHtml(t.roundBadgeMini.replace("{num}", String(idx + 1)))}">
-                <span>${roundTypeIcon}</span>
-                <span class="font-extrabold">${idx + 1}</span>
-                ${isDone ? "<span>✓</span>" : ""}
+  function paintStep2() {
+    const activeOpt =
+      strictnessOptions.find((o) => o.id === setupDraftStrictness) ||
+      strictnessOptions[1];
+
+    container.innerHTML = `
+      <div class="flex-1 flex flex-col justify-between max-w-xl w-full mx-auto px-3.5 sm:px-6 pt-3 pb-5 min-h-[calc(100dvh-61px)] gap-3.5 ${animClass}">
+        <div class="space-y-3.5 flex-1 flex flex-col justify-center">
+          <!-- Main Rules & Timer Card -->
+          <div class="paper-card p-4 sm:p-5 space-y-4">
+            <!-- Strictness -->
+            <div class="space-y-2.5">
+              <div class="font-display font-extrabold text-sm sm:text-base text-[#18262f]">
+                ${escapeHtml(t.strictnessLabel)}
               </div>
-            `;
-            })
-            .join("")}
-        </div>
-
-        <div class="flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#3b4740] truncate max-w-full">
-          <span>👑</span>
-          <span class="truncate">
-            ${escapeHtml(t.hostFirstReader.replace("{name}", hostPlayer.name))}
-          </span>
-        </div>
-      </div>
-
-      ${
-        isScoring
-          ? `
-        <div class="sm:hidden flex items-center justify-between gap-2 p-2.5 px-3.5 rounded-xl bg-[#31594b]/10 border border-[#31594b]/20 text-[#224337] text-xs font-bold animate-in fade-in">
-          <div class="flex items-center gap-1.5 truncate">
-            <span>📝</span>
-            <span class="truncate">${escapeHtml(t.step3Title)}</span>
-          </div>
-          <button id="quickScrollToScoringBtn" type="button" class="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#31594b] text-white text-[11px] font-bold shadow-2xs active:scale-95 transition-all shrink-0 cursor-pointer flex items-center gap-1">
-            ${escapeHtml(t.jumpToScoring)}
-          </button>
-        </div>
-      `
-          : ""
-      }
-
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-        <div id="gameCardSection" class="lg:col-span-7 flex flex-col">
-          <div class="flex-1 bg-[#fffefa] border border-[#dfdfd6] rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-2xs flex flex-col justify-between relative overflow-hidden">
-            <div class="absolute -bottom-10 -right-4 text-[#f4f2e9] font-black text-[130px] sm:text-[210px] select-none pointer-events-none leading-none -z-0">
-              6
-            </div>
-
-            <div class="relative z-10 flex items-center justify-between">
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] sm:text-xs font-black tracking-wide uppercase ${typeBadgeStyles[roundType]}">
-                <span>${roundType === "owl" ? "🦉" : roundType === "lark" ? "🐦" : "⚡"}</span>
-                <span>${escapeHtml(t[`${roundType}Name`])}</span>
-              </span>
-
-              <div class="flex items-center gap-1 sm:gap-2">
-                <button id="speakPromptBtn" class="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center rounded-xl text-[#616c64] hover:bg-[#eef1ed] active:scale-95 transition-all cursor-pointer" title="${escapeHtml(t.readPromptAloud)}" aria-label="${escapeHtml(t.readPromptAloud)}">
-                  🔊
-                </button>
-                ${
-                  isBriefing
-                    ? `
-                  <button id="changeCardBtn" class="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-[#616c64] hover:bg-[#eef1ed] active:scale-95 transition-all cursor-pointer" title="${escapeHtml(t.changePrompt)}">
-                    <span>↻</span>
-                    <span class="hidden sm:inline">${escapeHtml(t.changePrompt)}</span>
-                  </button>
-                `
-                    : ""
-                }
+              <div class="grid grid-cols-3 gap-2">
+                ${strictnessOptions
+                  .map((opt) => {
+                    const active = setupDraftStrictness === opt.id;
+                    return `
+                    <button type="button" data-strictness="${opt.id}"
+                      class="strictness-option min-h-[68px] p-2.5 rounded-2xl text-left transition-all cursor-pointer active:scale-95 flex flex-col justify-between ${
+                        active
+                          ? "bg-[#195f7a] text-white border-2 border-[#104054] shadow-[0_3px_0_#104054]"
+                          : "bg-[#f5f1e7] text-[#18262f] border-2 border-[#e6decb] hover:border-[#b7cdd6]"
+                      }">
+                      <span class="font-display font-extrabold text-xs sm:text-sm leading-tight block">
+                        ${escapeHtml(opt.shortTitle)}
+                      </span>
+                      <span class="text-[10px] sm:text-[11px] font-semibold mt-1 block ${
+                        active ? "text-[#cbe7f2]" : "text-[#637682]"
+                      }">
+                        ${escapeHtml(opt.shortSub)}
+                      </span>
+                    </button>
+                  `;
+                  })
+                  .join("")}
               </div>
-            </div>
-
-            <div class="relative z-10 my-3.5 sm:my-6">
-              ${
-                roundType === "blitz" && card.items
-                  ? `
-                <div class="space-y-2.5">
-                  <div class="text-[11px] font-bold uppercase tracking-wider text-[#77528b]">
-                    ${escapeHtml(t.blitzCategoriesHeader)}
-                  </div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    ${card.items
-                      .map(
-                        (item, idx) => `
-                      <div class="p-2 sm:p-2.5 rounded-xl bg-[#f6f2f9] border border-[#e8ddee] text-xs font-extrabold text-[#3a204d] flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-md bg-[#77528b] text-white font-black text-[10px] flex items-center justify-center shrink-0">
-                          ${idx + 1}
-                        </span>
-                        <span class="leading-snug break-words">${escapeHtml(item)}</span>
-                      </div>
-                    `,
-                      )
-                      .join("")}
-                  </div>
-                </div>
-              `
-                  : `
-                <div class="space-y-2">
-                  <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#717b73]">
-                    ${escapeHtml(roundType === "owl" ? t.popularCategoryHeader : t.rareCategoryHeader)}
-                  </p>
-                  <h1 class="text-xl sm:text-3xl md:text-4xl font-extrabold text-[#18231f] tracking-tight leading-tight uppercase font-serif break-words hyphens-auto">
-                    ${escapeHtml(card.title)}
-                  </h1>
-                </div>
-              `
-              }
-            </div>
-
-            <div class="relative z-10 p-3 sm:p-4 rounded-xl sm:rounded-2xl bg-[#f5f7f3] border border-[#dce3da] text-xs space-y-1 leading-relaxed break-words">
-              <div class="flex items-center gap-1.5 font-extrabold text-[#224337]">
-                <span>✨</span>
-                <span>${escapeHtml(t[`${roundType}Desc`])}</span>
-              </div>
-              <p class="text-[#47534b]">
-                ${escapeHtml(t[`${roundType}PromptInstruction`])}
+              <p class="text-xs font-medium text-[#4a5d69] bg-[#f5f1e7] rounded-xl px-3 py-2.5 leading-relaxed">
+                ${escapeHtml(activeOpt.desc)}
               </p>
             </div>
-          </div>
-        </div>
 
-        <div class="lg:col-span-5 space-y-4 sm:space-y-5">
-          <div id="timerSection" class="bg-[#192722] text-white border border-[#2d4239] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-sm text-center flex flex-col items-center justify-between">
-            <div class="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#a8b7ac]">
-              ${escapeHtml(isTimer ? t.timerRunningTitle : t.timeRemaining)}
-            </div>
-
-            <div id="timerDisplay" class="my-1 sm:my-2 font-mono font-extrabold text-4xl sm:text-6xl tracking-tight transition-colors ${state.remaining <= 10 && isTimer ? "text-[#f29a79] scale-102" : "text-white"}">
-              ${formatTime(state.remaining)}
-            </div>
-
-            <p class="text-[11px] sm:text-xs text-[#aeb9b2] max-w-xs mb-3 break-words">
-              ${escapeHtml(isBriefing ? t.sheetReminder : isTimer ? t.timerRunningHint : t.timeUpCompare)}
-            </p>
-
-            <div class="flex flex-wrap items-center justify-center gap-2 w-full">
-              ${
-                isBriefing
-                  ? `
-                <button id="startTimerBtn" class="w-full min-h-[46px] py-2.5 sm:py-3 px-5 rounded-xl sm:rounded-2xl bg-[#e3c174] hover:bg-[#d8b564] active:scale-98 text-[#111c19] font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
-                  <span>▶</span>
-                  <span>${escapeHtml(t.startTimerBtn)}</span>
-                </button>
-              `
-                  : isTimer
-                    ? `
-                <button id="pauseTimerBtn" class="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-1 transition-all cursor-pointer">
-                  <span>⏸</span>
-                  <span>${escapeHtml(t.pauseBtn)}</span>
-                </button>
-                <button id="addTimeBtn" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-white font-bold text-xs flex items-center justify-center gap-0.5 transition-all cursor-pointer">
-                  <span>+15${escapeHtml(t.secondsSuffix)}</span>
-                </button>
-                <button id="finishTimerEarlyBtn" class="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-[#e3c174] hover:bg-[#d8b564] active:scale-95 text-[#111c19] font-extrabold text-xs transition-all cursor-pointer shadow-xs">
-                  ${escapeHtml(t.finishTimerEarly)}
-                </button>
-              `
-                    : `
-                <button id="restartTimerBtn" class="w-full min-h-[44px] py-2 px-3.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-98 text-white/90 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-                  <span>↻</span>
-                  <span>${escapeHtml(t.restartTimerBtn)}</span>
-                </button>
-              `
-              }
-            </div>
-          </div>
-
-          <div class="bg-[#fffefa] border border-[#dfdfd6] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-2xs space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="font-extrabold text-xs sm:text-sm text-[#18231f] flex items-center gap-1.5">
-                <span>📋</span>
-                <span>
-                  ${escapeHtml(isScoring ? t.step3Title : isTimer ? t.step2Title : t.step1Title)}
+            <!-- Timer Length -->
+            <div class="pt-3.5 border-t border-[#ebe2ce] space-y-2.5">
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="font-display font-extrabold text-sm sm:text-base text-[#18262f]">
+                  ${escapeHtml(t.timerLengthLabel)}
                 </span>
-              </h3>
-              <button id="gameRulesLink" class="text-xs font-bold text-[#31594b] hover:underline cursor-pointer">
-                ${escapeHtml(t.referenceHelp)}
-              </button>
-            </div>
-
-            <div class="space-y-2 text-xs text-[#47534b] leading-relaxed break-words">
-              <div class="p-2.5 rounded-xl bg-[#f8f9f7] border border-[#e5e9e3]">
-                <div class="font-bold text-[#18231f] leading-snug">
-                  ${escapeHtml(isScoring ? t[`${roundType}ScoringInstruction`] : isTimer ? t.step2Hint : t.hostInstruction)}
-                </div>
+                <span class="text-[11px] font-semibold text-[#6f828f]">
+                  ${escapeHtml(isRu ? "Стандарт: 60 сек" : "Standard: 60 sec")}
+                </span>
               </div>
-
-              <div class="p-2.5 rounded-xl bg-[#fff9e6] border border-[#f0deab] text-[#6b5420] text-[11px] sm:text-xs flex items-start gap-1.5 leading-snug break-words">
-                <span>⚠️</span>
-                <div>
-                  <span class="font-bold">
-                    ${escapeHtml(t.strictnessPrefix)}: ${escapeHtml(strictness === "high" ? t.strictnessHighTag : strictness === "medium" ? t.strictnessMedTag : t.strictnessLowTag)}.
-                  </span>
-                  <span>
-                    ${escapeHtml(strictness === "high" ? t.strictnessHighRule : strictness === "medium" ? t.strictnessMedRule : t.strictnessLowRule)}
-                  </span>
-                </div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[45, 60, 90]
+                  .map((sec) => {
+                    const active = setupDraftTimer === sec;
+                    return `
+                    <button type="button" data-timer-sec="${sec}"
+                      class="timer-btn min-h-[46px] rounded-2xl font-display font-extrabold text-sm tabular-nums transition-all cursor-pointer active:scale-95 ${
+                        active
+                          ? "bg-[#f0a10a] text-[#13232d] shadow-[0_3px_0_#a66800]"
+                          : "bg-[#f5f1e7] text-[#2a3c47] border border-[#e6decb] hover:bg-[#ece6d8]"
+                      }">
+                      ${sec} ${escapeHtml(t.secondsSuffix)}
+                    </button>
+                  `;
+                  })
+                  .join("")}
               </div>
             </div>
+          </div>
+
+          <!-- Decks & Standings Modal Triggers -->
+          <div class="space-y-2.5">
+            <button id="openDecksModalBtn" type="button"
+              class="paper-card w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.99] transition-all">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-10 h-10 rounded-2xl bg-[#e7f2f6] text-[#195f7a] flex items-center justify-center shrink-0">
+                  ${ICONS.cards}
+                </span>
+                <div class="min-w-0">
+                  <div class="font-display font-extrabold text-sm text-[#18262f]">
+                    ${escapeHtml(isRu ? "Колоды заданий" : "Card decks")}
+                  </div>
+                  <div class="text-xs font-semibold text-[#637682] truncate">
+                    ${escapeHtml(isRu ? "Совы · Жаворонки · Блиц" : "Owls · Larks · Blitz")}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-mono font-bold text-xs text-[#195f7a] tabular-nums">
+                  ${remainAll}/${totalAll}
+                </span>
+                <span class="text-[#8a9ba6]">${ICONS.chevronRight}</span>
+              </div>
+            </button>
 
             ${
-              isBriefing
+              hasSavedScores
                 ? `
-              <button id="skipToScoringBtn" class="w-full min-h-[42px] py-2 px-3 rounded-xl border border-[#d2d7cf] hover:bg-[#eef1ed] active:scale-98 text-[#31594b] font-bold text-xs transition-all cursor-pointer">
-                ${escapeHtml(t.skipToScoring)}
+              <button id="openStandingsFromSetupBtn" type="button"
+                class="paper-card w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left cursor-pointer active:scale-[0.99] transition-all">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-10 h-10 rounded-2xl bg-[#fef3c7] text-[#b45309] flex items-center justify-center shrink-0">
+                    ${ICONS.trophy}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="font-display font-extrabold text-sm text-[#18262f]">
+                      ${escapeHtml(t.currentStandings)}
+                    </div>
+                    <div class="text-xs font-semibold text-[#637682]">
+                      ${escapeHtml(isRu ? "Посмотреть прошлый счёт" : "View previous scores")}
+                    </div>
+                  </div>
+                </div>
+                <span class="text-[#8a9ba6]">${ICONS.chevronRight}</span>
               </button>
             `
                 : ""
             }
           </div>
         </div>
+
+        <!-- Bottom Primary CTA (Header Back arrow returns to Step 1 — no duplicate back button) -->
+        <button id="beginGameFinalBtn" type="button"
+          class="btn-emerald-3d w-full min-h-[58px] px-5 font-display font-black text-base uppercase tracking-wide flex items-center justify-center gap-2 shrink-0 cursor-pointer">
+          ${ICONS.play}
+          <span>${escapeHtml(t.beginGameBtn)}</span>
+        </button>
+      </div>
+    `;
+
+    container.querySelectorAll(".strictness-option").forEach((opt) => {
+      opt.addEventListener("click", (e) => {
+        setupDraftStrictness = e.currentTarget.dataset.strictness;
+        playFeedback("click", 30);
+        paintStep2();
+      });
+    });
+
+    container.querySelectorAll(".timer-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        setupDraftTimer = Number(e.currentTarget.dataset.timerSec);
+        playFeedback("click", 30);
+        paintStep2();
+      });
+    });
+
+    document
+      .getElementById("openDecksModalBtn")
+      ?.addEventListener("click", () => {
+        playFeedback("click", 35);
+        decksModalOpen = true;
+        renderDecksModal(t);
+      });
+
+    document
+      .getElementById("openStandingsFromSetupBtn")
+      ?.addEventListener("click", () => {
+        playFeedback("click", 35);
+        standingsModalOpen = true;
+        renderStandingsModal(t);
+      });
+
+    document
+      .getElementById("beginGameFinalBtn")
+      ?.addEventListener("click", () => {
+        playFeedback("click", 60);
+        saveLastPartyPlayers(setupDraftPlayers);
+        savePastPlayers(setupDraftPlayers);
+        ensureWakeLock();
+
+        const initialPlayers = setupDraftPlayers.map((name, i) => ({
+          id: `p_${Date.now()}_${i}`,
+          name,
+          score: 0,
+          bonus: 0,
+        }));
+
+        const firstType = ROUND_SEQUENCE[0];
+        const topicDraw = drawTopicChoices(firstType);
+        const card = topicDraw.choices[0];
+
+        const draftScores = {};
+        initialPlayers.forEach((p) => {
+          draftScores[p.id] = { points: 0, bonus: false };
+        });
+
+        state = {
+          screen: "game",
+          phase: "briefing",
+          round: 0,
+          strictness: setupDraftStrictness,
+          timerDuration: setupDraftTimer,
+          remaining: setupDraftTimer,
+          timerEndsAt: null,
+          players: initialPlayers,
+          card,
+          piles: null,
+          topicChoices: topicDraw.choices,
+          draftScores,
+          history: [],
+          startedAt: Date.now(),
+          updatedAt: Date.now(),
+        };
+
+        lastAnimatedCardKey = "";
+        topicChoiceRevealedRound = null;
+        scoringBlitzExpanded = false;
+        shouldCelebrateFinish = false;
+        saveStoredState(state);
+        render();
+      });
+  }
+
+  paintStep2();
+}
+
+// ============================================================
+// SCREEN 3: STEP-BY-STEP GAME FLOW (BRIEFING -> TIMER -> SCORING)
+// ============================================================
+function renderGameScreen(container, t) {
+  if (!state || !state.card) return;
+
+  const isRu = settings.language === "ru";
+  const r = state.round;
+  const card = state.card;
+  const roundType = card.type;
+  const hostPlayer =
+    state.players[r % state.players.length] || state.players[0];
+  const isBriefing = state.phase === "briefing";
+  const isTimer = state.phase === "timer";
+  const isScoring = state.phase === "scoring";
+  const isLastRound = r === 5;
+  const theme = getRoundTheme(roundType);
+  const goalCopy = getWritingGoalCopy(roundType, isRu);
+
+  const currentCardKey = `${r}_${roundType}_${card.cardIndex}`;
+  const isBoardDeck = settings.cardStyle === "deck";
+  let cardAnimClass = "";
+  if (pendingCardFlipIn) {
+    cardAnimClass = "anim-card-flip-in";
+    pendingCardFlipIn = false;
+  } else if (currentCardKey !== lastAnimatedCardKey) {
+    cardAnimClass = "anim-card-deal";
+  }
+  lastAnimatedCardKey = currentCardKey;
+
+  const duration = Math.max(1, state.timerDuration || 60);
+  const ratio = Math.max(0, Math.min(1, state.remaining / duration));
+  const isUrgent = state.remaining <= 10 && isTimer;
+  const isCritical = state.remaining <= 5 && state.remaining > 0 && isTimer;
+  const ringOffset = RING_CIRCUMFERENCE * (1 - ratio);
+  const ringStroke = isCritical
+    ? "#ef4444"
+    : isUrgent
+      ? "#f87171"
+      : ratio < 0.35
+        ? "#fbbf24"
+        : "#ffd84d";
+
+  setTimerTensionActive(isCritical);
+
+  // Top Compact Round Progress & Modal Peek Bar (Solid, Zero Duplicates)
+  const topRoundBar = `
+    <div class="flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-1 sm:gap-1.5">
+        ${[0, 1, 2, 3, 4, 5]
+          .map((idx) => {
+            const isDone = idx < r;
+            const isCurrent = idx === r;
+            const stTheme = getRoundTheme(ROUND_SEQUENCE[idx]);
+            return `
+            <div class="h-8 ${isCurrent ? "px-2.5" : "w-8"} rounded-xl font-display font-extrabold text-xs flex items-center justify-center gap-1 transition-all ${
+              isCurrent
+                ? stTheme.pipActive
+                : isDone
+                  ? "bg-[#13423b] text-[#5eead4] border border-[#1d6b5e]"
+                  : "bg-[#000000]/22 text-white/50 border border-white/10"
+            }" title="${escapeHtml(t.roundBadgeMini.replace("{num}", String(idx + 1)))}">
+              <span class="w-3.5 h-3.5 shrink-0">${stTheme.icon}</span>
+              ${isCurrent ? `<span class="tabular-nums">${idx + 1}</span>` : ""}
+            </div>
+          `;
+          })
+          .join("")}
       </div>
 
-      ${
-        isScoring
-          ? `
-        <div id="scoringSection" class="bg-[#fffefa] border border-[#dfdfd6] rounded-2xl sm:rounded-3xl p-3 sm:p-6 shadow-2xs space-y-3.5 sm:space-y-4 animate-in slide-in-from-bottom-2 duration-300">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#dfdfd6]">
-            <div>
-              <h2 class="text-base sm:text-xl font-extrabold text-[#18231f] tracking-tight">
-                ${escapeHtml(t.scoringTitle)}
-              </h2>
-              <p class="text-xs text-[#616c64] break-words">
-                ${escapeHtml(t.scoringSub)}
-              </p>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="gameStandingsBtn" type="button"
+          class="tile-btn h-8 px-2.5 gap-1.5 text-xs font-display font-bold text-[#ffd84d] cursor-pointer">
+          ${ICONS.trophy}
+          <span class="hidden min-[380px]:inline">${escapeHtml(isRu ? "Счёт" : "Scores")}</span>
+        </button>
+        <button id="gameRoundInfoBtn" type="button"
+          class="tile-btn w-8 h-8 text-white cursor-pointer"
+          title="${escapeHtml(t.referenceHelp)}" aria-label="${escapeHtml(t.referenceHelp)}">
+          ${ICONS.info}
+        </button>
+      </div>
+    </div>
+  `;
+
+  // STAGE A: BRIEFING (SINGLE CLEAN PROMPT CARD + OPTIONAL BOARD DECK LAYOUT)
+  if (isBriefing) {
+    const boardDeckChrome = isBoardDeck
+      ? `
+        <div class="deck-card-inner-frame" aria-hidden="true"></div>
+        <div class="deck-corner-index absolute top-3.5 left-4 pointer-events-none" aria-hidden="true">
+          <span class="font-display font-black text-base leading-none text-[#ffd84d]">6</span>
+          <span class="w-3.5 h-3.5 mt-0.5 text-[#fff8e7]">${theme.icon}</span>
+        </div>
+        <div class="deck-corner-index absolute bottom-3.5 right-4 rotate-180 pointer-events-none" aria-hidden="true">
+          <span class="font-display font-black text-base leading-none text-[#ffd84d]">6</span>
+          <span class="w-3.5 h-3.5 mt-0.5 text-[#fff8e7]">${theme.icon}</span>
+        </div>
+      `
+      : "";
+
+    container.innerHTML = `
+      <div class="flex-1 flex flex-col justify-between max-w-xl w-full mx-auto px-3.5 sm:px-6 pt-2 pb-5 min-h-[calc(100dvh-61px)] gap-3.5 anim-screen">
+        ${topRoundBar}
+
+        <!-- Centerpiece Prompt Card -->
+        <div class="flex-1 flex flex-col justify-center min-h-0">
+          <div id="activePromptCard" class="deck-card-frame ${theme.cardClass} ${isBoardDeck ? "deck-card-board relative px-6 py-5 sm:px-8 sm:py-6" : "p-5 sm:p-6"} ${cardAnimClass} text-white flex flex-col justify-between min-h-[340px] sm:min-h-[385px]">
+            ${boardDeckChrome}
+
+            <!-- Card Header -->
+            <div class="relative z-10 flex items-center justify-between gap-2 ${isBoardDeck ? "pl-6" : ""}">
+              <div class="inline-flex items-center gap-2 text-xs sm:text-sm font-display font-extrabold uppercase tracking-wider text-white">
+                ${isBoardDeck ? "" : `<span class="w-5 h-5 shrink-0 text-[#ffd84d]">${theme.icon}</span>`}
+                <span>${escapeHtml(t[`${roundType}Name`])}</span>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button id="speakPromptBtn" type="button"
+                  class="w-10 h-10 rounded-xl bg-[#000000]/25 hover:bg-[#000000]/35 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer"
+                  title="${escapeHtml(t.readPromptAloud)}" aria-label="${escapeHtml(t.readPromptAloud)}">
+                  ${ICONS.volume}
+                </button>
+                <button id="changeCardBtn" type="button"
+                  class="h-10 px-3 rounded-xl bg-[#000000]/25 hover:bg-[#000000]/35 active:scale-95 text-white font-display font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                  title="${escapeHtml(t.changePrompt)}">
+                  ${ICONS.refresh}
+                  <span class="hidden sm:inline">${escapeHtml(isRu ? "Сменить" : "Swap")}</span>
+                </button>
+              </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0" style="display: flex; justify-content: flex-end;">
-              <button id="quickScrollToCardBtn" type="button" class="sm:hidden min-h-[36px] text-[11px] font-bold text-[#31594b] flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#eef1ed] hover:bg-[#e2e7e0] active:scale-95 transition-all cursor-pointer shrink-0">
-                ${escapeHtml(t.jumpToCard)}
-              </button>
-              <div class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#f3f1e9] text-[#554b38] leading-tight break-words hidden min-[480px]:block">
-                ${escapeHtml(t.disputeNote)}
+
+            <!-- Card Topic Body -->
+            <div class="relative z-10 my-5 ${roundType === "blitz" ? "" : "text-center flex flex-col items-center"}">
+              ${
+                roundType === "blitz" && card.items
+                  ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  ${card.items
+                    .map(
+                      (item, idx) => `
+                    <div class="bg-[#fffdf7] text-[#18262f] rounded-2xl px-3 py-2 flex items-center gap-2.5 shadow-sm anim-stagger" style="animation-delay: ${idx * 40}ms;">
+                      <span class="w-6 h-6 rounded-lg bg-[#dc2626] text-white font-display font-black text-xs flex items-center justify-center shrink-0">
+                        ${idx + 1}
+                      </span>
+                      <span class="font-display font-bold text-xs sm:text-sm leading-tight">
+                        ${escapeHtml(item)}
+                      </span>
+                    </div>
+                  `,
+                    )
+                    .join("")}
+                </div>
+              `
+                  : `
+                <h1 class="font-display font-black text-2xl sm:text-4xl tracking-tight leading-tight text-white text-balance max-w-md">
+                  ${escapeHtml(card.title)}
+                </h1>
+              `
+              }
+            </div>
+
+            <!-- Clear Single-Line Goal Strip inside Card -->
+            <div class="relative z-10 rounded-2xl bg-[#0a161f]/45 border border-white/15 px-3.5 py-2.5 flex items-center gap-2.5 ${isBoardDeck ? "mr-6" : ""}">
+              <span class="text-[#ffd84d] shrink-0">${theme.goalIcon}</span>
+              <div class="min-w-0 leading-snug">
+                <div class="font-display font-extrabold text-xs sm:text-sm text-[#ffd84d]">
+                  ${escapeHtml(goalCopy.headline)}
+                </div>
+                <div class="text-[11px] font-semibold text-white/90">
+                  ${escapeHtml(goalCopy.sub)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Thumb-Zone Actions -->
+        <div class="space-y-1.5 shrink-0">
+          <button id="startTimerBtn" type="button"
+            class="btn-coral-3d w-full min-h-[58px] px-6 font-display font-black text-base uppercase tracking-wide flex items-center justify-center gap-2.5 cursor-pointer">
+            ${ICONS.play}
+            <span>${escapeHtml(isRu ? `Запустить таймер (${formatTime(state.remaining)})` : `Start Timer (${formatTime(state.remaining)})`)}</span>
+          </button>
+
+          <div class="flex justify-center">
+            <button id="skipToScoringBtn" type="button"
+              class="min-h-[36px] px-3 text-xs font-display font-bold text-white/75 hover:text-[#ffd84d] transition-colors cursor-pointer">
+              ${escapeHtml(isRu ? "Сразу к подсчёту →" : "Skip to scoring →")}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // STAGE B: ACTIVE TIMER (WITH PROMINENT GOAL HINT + ESCALATING TENSION)
+  else if (isTimer) {
+    const isBlitz = roundType === "blitz" && card.items;
+    container.innerHTML = `
+      <div class="flex-1 flex flex-col justify-between max-w-xl w-full mx-auto px-3.5 sm:px-6 pt-2 pb-5 min-h-[calc(100dvh-61px)] gap-3 anim-step-next">
+        ${topRoundBar}
+
+        ${
+          isBlitz
+            ? `
+          <!-- Blitz Writing Layout: Solid Timer Bar + Unmistakable Goal Hint + 6 Categories -->
+          <div class="surface-dark-card p-3.5 space-y-2.5 shrink-0">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
+                <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#dc2626] text-white p-1.5 sm:p-2 shrink-0">${ICONS.blitz}</span>
+                <span id="timerDisplay" class="font-mono font-black text-2xl sm:text-3xl tabular-nums leading-none whitespace-nowrap break-normal shrink-0 ${isUrgent ? "text-[#fca5a5] anim-timer-urgent" : "text-white"}">
+                  ${formatTime(state.remaining)}
+                </span>
+              </div>
+              <div class="min-w-0 flex-1 text-right leading-tight">
+                <div class="font-display font-black text-[11px] sm:text-xs text-[#ffd84d] uppercase">
+                  ${escapeHtml(goalCopy.headline)}
+                </div>
+                <div class="text-[10px] sm:text-[11px] font-semibold text-white/80">
+                  ${escapeHtml(goalCopy.sub)}
+                </div>
+              </div>
+            </div>
+            <div class="h-2.5 w-full rounded-full bg-[#000000]/35 overflow-hidden">
+              <div id="timerLinearBar" class="h-full w-full rounded-full origin-left transition-transform duration-200"
+                style="transform: scaleX(${ratio}); background-color: ${ringStroke};"></div>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col justify-center min-h-0">
+            <div class="deck-card-frame deck-card-blitz ${isBoardDeck ? "deck-card-board relative p-5 sm:p-6" : "p-4 sm:p-5"} grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              ${isBoardDeck ? '<div class="deck-card-inner-frame" aria-hidden="true"></div>' : ""}
+              ${card.items
+                .map(
+                  (item, idx) => `
+                <div class="relative z-10 bg-[#fffdf7] text-[#18262f] rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 shadow-sm">
+                  <span class="w-7 h-7 rounded-xl bg-[#dc2626] text-white font-display font-black text-xs flex items-center justify-center shrink-0">
+                    ${idx + 1}
+                  </span>
+                  <span class="font-display font-bold text-sm leading-tight">${escapeHtml(item)}</span>
+                </div>
+              `,
+                )
+                .join("")}
+            </div>
+          </div>
+        `
+            : `
+          <!-- Owls / Larks Writing Layout: Topic + Prominent Goal Reminder + Solid Ring Timer -->
+          <div class="space-y-2.5 shrink-0">
+            <div class="surface-dark-card px-4 py-3 text-center">
+              <div class="font-display font-black text-lg sm:text-xl text-white leading-snug text-balance">
+                ${escapeHtml(card.title)}
+              </div>
+            </div>
+
+            <!-- Unmistakable Goal Hint Banner: Similar vs Completely Different Words -->
+            <div class="${theme.goalBannerBg} border-2 rounded-2xl px-4 py-2.5 text-white flex items-center justify-center gap-3 shadow-md">
+              <span class="w-8 h-8 rounded-xl bg-[#000000]/20 text-[#ffd84d] flex items-center justify-center shrink-0">
+                ${theme.goalIcon}
+              </span>
+              <div class="text-left leading-tight">
+                <div class="font-display font-black text-xs sm:text-sm uppercase tracking-wide text-[#fff7d6]">
+                  ${escapeHtml(goalCopy.headline)}
+                </div>
+                <div class="text-xs font-semibold text-white/95">
+                  ${escapeHtml(goalCopy.sub)}
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="sm:hidden text-[11px] text-[#717b73] text-center font-medium py-0.5">
-            ${escapeHtml(t.swipeTableHint)}
+          <div class="flex-1 flex flex-col items-center justify-center py-1">
+            <div id="timerRingWrap" class="relative w-52 h-52 sm:w-60 sm:h-60 flex items-center justify-center ${isCritical ? "anim-ring-urgent" : ""}">
+              <svg class="w-full h-full -rotate-90" viewBox="0 0 216 216">
+                <circle cx="108" cy="108" r="92" fill="rgba(0,0,0,0.28)" stroke="rgba(255,255,255,0.16)" stroke-width="12" />
+                <circle id="timerRingProgress" class="timer-ring-progress"
+                  cx="108" cy="108" r="92" fill="none"
+                  stroke="${ringStroke}" stroke-width="12" stroke-linecap="round"
+                  stroke-dasharray="${RING_CIRCUMFERENCE}"
+                  stroke-dashoffset="${ringOffset}" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span id="timerDisplay" class="font-mono font-black text-5xl sm:text-6xl tracking-tight tabular-nums leading-none whitespace-nowrap break-normal ${isUrgent ? "text-[#fca5a5] anim-timer-urgent" : "text-white"}">
+                  ${formatTime(state.remaining)}
+                </span>
+                <span class="mt-2 text-xs font-display font-bold text-white/75">
+                  ${escapeHtml(isRu ? "6 ответов на листок" : "Write 6 answers")}
+                </span>
+              </div>
+            </div>
           </div>
+        `
+        }
 
-          <div class="overflow-x-auto -mx-1 sm:mx-0 rounded-xl border border-[#dfdfd6] shadow-2xs overscroll-x-contain">
-            <table class="w-full text-left text-xs sm:text-sm border-collapse min-w-[360px]">
-              <thead>
-                <tr class="border-b border-[#dfdfd6] text-[#717b73] text-[10px] sm:text-xs uppercase tracking-wider font-bold bg-[#faf9f5]">
-                  <th class="py-2.5 px-2.5 sm:px-3 sticky left-0 bg-[#faf9f5] z-20 shadow-[2px_0_4px_rgba(0,0,0,0.04)]">${escapeHtml(t.playerCol)}</th>
-                  <th class="py-2.5 px-2 sm:px-3">${escapeHtml(t.pointsCol)}</th>
-                  <th class="py-2.5 px-2 text-center">${escapeHtml(t.bonusCol)}</th>
-                  <th class="py-2.5 px-2.5 sm:px-3 text-right">${escapeHtml(t.totalCol)}</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-[#edf0eb] bg-white">
-                ${state.players
-                  .map((p) => {
-                    const draft = state.draftScores[p.id] || {
-                      points: 0,
-                      bonus: false,
-                    };
-                    const roundScore = draft.points + (draft.bonus ? 1 : 0);
-                    const isHost = p.id === hostPlayer.id;
-
-                    return `
-                    <tr id="scoringRow_${p.id}" class="hover:bg-[#fcfbf7] transition-colors">
-                      <td class="py-2.5 px-2.5 sm:px-3 font-bold text-[#18231f] sticky left-0 bg-white z-10 shadow-[2px_0_4px_rgba(0,0,0,0.04)] min-w-[95px] max-w-[125px] sm:max-w-none">
-                        <div class="flex items-center gap-1.5 leading-snug">
-                          ${isHost ? `<span title="${escapeHtml(t.roundHostTitle)}" class="inline-flex items-center shrink-0">👑</span>` : ""}
-                          <span class="break-words truncate sm:overflow-visible">${escapeHtml(p.name)}</span>
-                        </div>
-                        <span class="text-[10px] font-normal text-[#78827a] block leading-tight">
-                          ${escapeHtml(t.scoreBeforeRound.replace("{score}", String(p.score)))}
-                        </span>
-                      </td>
-
-                      <td class="py-2.5 px-1.5 sm:px-3">
-                        <div class="inline-flex items-center gap-1 sm:gap-2 bg-[#f4f6f3] p-1 rounded-xl border border-[#dce3da]">
-                          <button type="button" data-score-action="dec" data-score-pid="${p.id}" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white border border-[#d0d7cf] hover:bg-[#eef1ed] active:scale-90 text-[#18231f] font-black text-lg flex items-center justify-center select-none shadow-2xs transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" ${draft.points <= 0 ? "disabled" : ""} aria-label="${escapeHtml(t.decPoint)}">
-                            −
-                          </button>
-                          <span id="scoreVal_${p.id}" class="w-7 sm:w-8 text-center font-mono font-black text-base sm:text-lg text-[#18231f]">
-                            ${draft.points}
-                          </span>
-                          <button type="button" data-score-action="inc" data-score-pid="${p.id}" class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#31594b] hover:bg-[#25483b] active:scale-90 text-white font-black text-lg flex items-center justify-center select-none shadow-2xs transition-all disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" ${draft.points >= 6 ? "disabled" : ""} aria-label="${escapeHtml(t.incPoint)}">
-                            +
-                          </button>
-                        </div>
-                      </td>
-
-                      <td class="py-2.5 px-1.5 sm:px-2 text-center">
-                        <label class="inline-flex items-center gap-1.5 min-h-[36px] px-2 py-1 rounded-lg hover:bg-black/5 active:scale-95 cursor-pointer select-none">
-                          <input type="checkbox" data-bonus-pid="${p.id}" ${draft.bonus ? "checked" : ""} class="w-4 h-4 rounded text-[#31594b] focus:ring-[#31594b] cursor-pointer" />
-                          <span id="bonusLabel_${p.id}" class="text-xs font-bold ${draft.bonus ? "text-[#31594b]" : "text-[#8b948d]"}">+1</span>
-                        </label>
-                      </td>
-
-                      <td class="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">
-                        <div id="roundScoreBadge_${p.id}" class="font-mono font-extrabold text-sm sm:text-base text-[#31594b]">
-                          +${roundScore}
-                        </div>
-                        <div id="roundTotalBadge_${p.id}" class="text-[10px] text-[#78827a]">
-                          ${escapeHtml(t.roundTotalLabel.replace("{total}", String(p.score + roundScore)))}
-                        </div>
-                      </td>
-                    </tr>
-                  `;
-                  })
-                  .join("")}
-              </tbody>
-            </table>
-          </div>
-
-          <div class="p-2.5 sm:p-3 rounded-xl bg-[#f3f1e9] border border-[#e6e2d3] text-[11px] sm:text-xs text-[#554b38] leading-relaxed break-words">
-            ${escapeHtml(t.bonusHint)}
-          </div>
-
-          <div class="flex justify-end pt-1">
-            <button id="saveRoundBtn" class="w-full sm:w-auto min-h-[48px] px-6 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-[#31594b] hover:bg-[#25483b] active:scale-98 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-[#31594b]/20 flex items-center justify-center gap-2 transition-all cursor-pointer">
-              <span>${escapeHtml(isLastRound ? t.finishGameBtn : t.saveAndNextRound)}</span>
-              <span>→</span>
+        <!-- Bottom Thumb-Zone Timer Controls -->
+        <div class="space-y-2.5 shrink-0">
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="pauseTimerBtn" type="button"
+              class="tile-btn min-h-[48px] text-white font-display font-bold text-sm gap-2 cursor-pointer">
+              ${ICONS.pause}
+              <span>${escapeHtml(t.pauseBtn)}</span>
+            </button>
+            <button id="addTimeBtn" type="button"
+              class="tile-btn min-h-[48px] text-[#ffd84d] font-display font-extrabold text-sm tabular-nums cursor-pointer">
+              +15 ${escapeHtml(t.secondsSuffix)}
             </button>
           </div>
-        </div>
-      `
-          : ""
-      }
-    </div>
-  `;
 
-  // Bind game screen actions
+          <button id="finishTimerEarlyBtn" type="button"
+            class="btn-gold-3d w-full min-h-[56px] px-6 font-display font-black text-base uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+            ${ICONS.check}
+            <span>${escapeHtml(t.finishTimerEarly)}</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // STAGE C: SCORING (WITH INLINE EXPANDABLE BLITZ TOPICS & SUPERBONUS FEEDBACK)
+  else if (isScoring) {
+    const isBlitz = roundType === "blitz" && card.items;
+    container.innerHTML = `
+      <div class="flex-1 flex flex-col justify-between max-w-2xl w-full mx-auto px-3.5 sm:px-6 pt-2 pb-5 min-h-[calc(100dvh-61px)] gap-3 anim-step-next">
+        ${topRoundBar}
+
+        ${
+          isBlitz
+            ? `
+          <!-- Collapsible Inline Blitz 6-Topics Drawer -->
+          <div class="surface-dark-card overflow-hidden shrink-0">
+            <button id="toggleBlitzTopicsBtn" type="button"
+              class="w-full px-4 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-white/5 transition-colors"
+              aria-expanded="${scoringBlitzExpanded ? "true" : "false"}">
+              <div class="min-w-0">
+                <div class="font-display font-extrabold text-sm text-white truncate">
+                  ${escapeHtml(card.title)}
+                </div>
+                <div class="text-[11px] font-bold text-[#ffd84d] truncate">
+                  ${escapeHtml(goalCopy.scoringShort)}
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#dc2626] text-white font-display font-extrabold text-xs shrink-0">
+                <span>${escapeHtml(scoringBlitzExpanded ? (isRu ? "Скрыть" : "Hide") : isRu ? "6 тем" : "6 topics")}</span>
+                <svg class="w-3.5 h-3.5 transition-transform duration-200 ${scoringBlitzExpanded ? "rotate-180" : ""}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </span>
+            </button>
+            ${
+              scoringBlitzExpanded
+                ? `
+              <div class="px-3.5 pb-3 pt-1 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-1.5 anim-drawer">
+                ${card.items
+                  .map(
+                    (item, idx) => `
+                  <div class="bg-[#fffdf7] text-[#18262f] rounded-xl px-2.5 py-1.5 flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-md bg-[#dc2626] text-white font-display font-black text-[11px] flex items-center justify-center shrink-0">
+                      ${idx + 1}
+                    </span>
+                    <span class="font-display font-bold text-xs leading-tight">${escapeHtml(item)}</span>
+                  </div>
+                `,
+                  )
+                  .join("")}
+              </div>
+            `
+                : ""
+            }
+          </div>
+        `
+            : `
+          <!-- Compact Solid Topic & Scoring Summary -->
+          <button id="scoringTopicPeekBtn" type="button"
+            class="surface-dark-card px-4 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:brightness-110 transition-all shrink-0">
+            <div class="min-w-0">
+              <div class="font-display font-extrabold text-sm text-white truncate">
+                ${escapeHtml(card.title)}
+              </div>
+              <div class="text-[11px] font-bold text-[#ffd84d] truncate">
+                ${escapeHtml(goalCopy.scoringShort)}
+              </div>
+            </div>
+            <span class="text-white/70 shrink-0">${ICONS.chevronRight}</span>
+          </button>
+        `
+        }
+
+        <!-- Clean Fitted Player Scoring Card -->
+        <section id="scoringSection" class="paper-card flex-1 min-h-0 flex flex-col p-3.5 sm:p-4 overflow-hidden">
+          <div class="flex-1 overflow-y-auto space-y-2 pr-0.5 min-h-0">
+            ${state.players
+              .map((p, idx) => {
+                const draft = state.draftScores[p.id] || {
+                  points: 0,
+                  bonus: false,
+                };
+                const roundScore = draft.points + (draft.bonus ? 1 : 0);
+                const isHost = p.id === hostPlayer.id;
+
+                return `
+                <div id="scoringRow_${p.id}" class="p-2.5 sm:p-3 rounded-2xl border-2 transition-colors flex items-center justify-between gap-2 ${
+                  draft.bonus
+                    ? "bg-[#fffbeb] border-[#f0b429]"
+                    : "bg-[#f5f1e7] border-[#e6decb]"
+                }">
+                  <!-- Left: Player Name -->
+                  <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span class="w-8 h-8 rounded-xl font-display font-black text-xs flex items-center justify-center shrink-0 ${AVATAR_PALETTES[idx % AVATAR_PALETTES.length]}">
+                      ${idx + 1}
+                    </span>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1 font-display font-extrabold text-sm text-[#18262f]">
+                        <span class="truncate">${escapeHtml(p.name)}</span>
+                        ${isHost ? `<span class="text-[#d97706] shrink-0">${ICONS.crown}</span>` : ""}
+                      </div>
+                      <div id="roundTotalBadge_${p.id}" class="text-[11px] font-semibold text-[#667a87] tabular-nums">
+                        ${p.score} → <span class="text-[#0d9464] font-bold">${p.score + roundScore}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Right: Stepper + Bonus -->
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <div class="inline-flex items-center gap-1 bg-white p-1 rounded-xl border border-[#e0d8c5]">
+                      <button type="button" data-score-action="dec" data-score-pid="${p.id}"
+                        class="w-9 h-9 rounded-lg bg-[#f3efe4] hover:bg-[#e8e1d1] active:scale-90 text-[#18262f] font-display font-black text-lg flex items-center justify-center transition-all disabled:opacity-30 cursor-pointer"
+                        ${draft.points <= 0 ? "disabled" : ""} aria-label="${escapeHtml(t.decPoint)}">
+                        −
+                      </button>
+                      <span id="scoreVal_${p.id}" class="w-7 text-center font-mono font-extrabold text-lg text-[#18262f] tabular-nums">
+                        ${draft.points}
+                      </span>
+                      <button type="button" data-score-action="inc" data-score-pid="${p.id}"
+                        class="w-9 h-9 rounded-lg bg-[#195f7a] hover:bg-[#134a60] active:scale-90 text-white font-display font-black text-lg flex items-center justify-center transition-all disabled:opacity-30 cursor-pointer"
+                        ${draft.points >= 6 ? "disabled" : ""} aria-label="${escapeHtml(t.incPoint)}">
+                        +
+                      </button>
+                    </div>
+
+                    <label id="bonusPill_${p.id}" class="h-11 px-2.5 rounded-xl border-2 font-display font-extrabold text-xs inline-flex items-center gap-1 cursor-pointer select-none transition-all active:scale-95 ${
+                      draft.bonus
+                        ? "bg-[#ffd84d] border-[#c48300] text-[#13232d]"
+                        : "bg-white border-[#e0d8c5] text-[#7a8c99]"
+                    }" title="${escapeHtml(t.bonusCol)}">
+                      <input type="checkbox" data-bonus-pid="${p.id}" ${draft.bonus ? "checked" : ""} class="sr-only" />
+                      <span class="${draft.bonus ? "text-[#9a5c00]" : "text-[#b6c3cc]"}">${ICONS.star}</span>
+                      <span>+1</span>
+                    </label>
+                  </div>
+                </div>
+              `;
+              })
+              .join("")}
+          </div>
+
+          <div class="pt-2 mt-2 border-t border-[#ebe2ce] text-[11px] font-semibold text-[#637682] text-center shrink-0">
+            ${escapeHtml(isRu ? "6 очков → ★ +1 автоматически" : "6 points → ★ +1 auto-enabled")}
+          </div>
+        </section>
+
+        <!-- Bottom Thumb-Zone Actions -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <button id="restartTimerBtn" type="button"
+            class="tile-btn w-14 min-h-[56px] text-white cursor-pointer shrink-0"
+            title="${escapeHtml(t.restartTimerBtn)}" aria-label="${escapeHtml(t.restartTimerBtn)}">
+            ${ICONS.refresh}
+          </button>
+
+          <button id="saveRoundBtn" type="button"
+            class="btn-emerald-3d flex-1 min-h-[56px] px-5 font-display font-black text-sm sm:text-base uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+            <span>${escapeHtml(isLastRound ? t.finishGameBtn : isRu ? "Следующий раунд" : "Next round")}</span>
+            <span>${isLastRound ? "" : "→"}</span>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Bind shared header/peek triggers
+  document.getElementById("gameStandingsBtn")?.addEventListener("click", () => {
+    playFeedback("click", 35);
+    standingsModalOpen = true;
+    renderStandingsModal(t);
+  });
+
+  const openRoundInfo = () => {
+    playFeedback("click", 35);
+    roundInfoModalOpen = true;
+    renderRoundInfoModal(t);
+  };
+  document
+    .getElementById("gameRoundInfoBtn")
+    ?.addEventListener("click", openRoundInfo);
+  document
+    .getElementById("scoringTopicPeekBtn")
+    ?.addEventListener("click", openRoundInfo);
+
+  document
+    .getElementById("toggleBlitzTopicsBtn")
+    ?.addEventListener("click", () => {
+      playFeedback("click", 28);
+      scoringBlitzExpanded = !scoringBlitzExpanded;
+      render();
+    });
+
+  // Bind Briefing Actions
   document.getElementById("speakPromptBtn")?.addEventListener("click", () => {
     playFeedback("click", 30);
     speakCurrentPrompt();
   });
 
-  document
-    .getElementById("quickScrollToScoringBtn")
-    ?.addEventListener("click", () => {
-      playFeedback("click", 30);
-      smoothScrollTo("scoringSection", { block: "start" });
-    });
-
-  document
-    .getElementById("quickScrollToCardBtn")
-    ?.addEventListener("click", () => {
-      playFeedback("click", 30);
-      smoothScrollTo("gameScreenTop", { block: "start" });
-    });
-
   document.getElementById("changeCardBtn")?.addEventListener("click", () => {
-    playFeedback("click", 45);
-    const currentIdx =
-      typeof state.card?.cardIndex === "number" ? [state.card.cardIndex] : [];
-    const { card: nextCard } = drawCard(roundType, currentIdx);
-    state.card = nextCard;
-    state.remaining = state.timerDuration;
-    state.timerEndsAt = null;
-    state.phase = "briefing";
-    saveStoredState(state);
-    render();
-    smoothScrollTo("gameCardSection", { block: "start", delay: 40 });
+    if (isFlippingCard) return;
+    isFlippingCard = true;
+    playFeedback("flip", 35);
+
+    const cardEl = document.getElementById("activePromptCard");
+    const completeSwap = () => {
+      const currentIdx =
+        typeof state.card?.cardIndex === "number" ? [state.card.cardIndex] : [];
+      const { card: nextCard } = drawCard(roundType, currentIdx);
+      state.card = nextCard;
+      state.remaining = state.timerDuration;
+      state.timerEndsAt = null;
+      state.phase = "briefing";
+      pendingCardFlipIn = true;
+      isFlippingCard = false;
+      saveStoredState(state);
+      render();
+    };
+
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
+    if (cardEl && !reduceMotion) {
+      cardEl.classList.remove("anim-card-deal", "anim-card-flip-in");
+      void cardEl.offsetWidth;
+      cardEl.classList.add("anim-card-flip-out");
+      window.setTimeout(completeSwap, 165);
+    } else {
+      completeSwap();
+    }
   });
 
   document.getElementById("startTimerBtn")?.addEventListener("click", () => {
@@ -1644,11 +1962,23 @@ function renderGameScreen(container, t) {
     state.timerEndsAt = Date.now() + state.remaining * 1000;
     saveStoredState(state);
     render();
-    smoothScrollTo("gameCardSection", { block: "start", delay: 60 });
   });
 
+  document.getElementById("skipToScoringBtn")?.addEventListener("click", () => {
+    playFeedback("click", 40);
+    setTimerTensionActive(false);
+    scoringBlitzExpanded = false;
+    state.phase = "scoring";
+    state.timerEndsAt = null;
+    state.remaining = 0;
+    saveStoredState(state);
+    render();
+  });
+
+  // Bind Timer Actions
   document.getElementById("pauseTimerBtn")?.addEventListener("click", () => {
     playFeedback("click", 35);
+    setTimerTensionActive(false);
     state.remaining = Math.max(
       0,
       Math.ceil((state.timerEndsAt - Date.now()) / 1000),
@@ -1666,6 +1996,7 @@ function renderGameScreen(container, t) {
       : state.remaining;
     const newRem = currentRem + 15;
     state.remaining = newRem;
+    if (newRem > state.timerDuration) state.timerDuration = newRem;
     state.timerEndsAt = state.timerEndsAt ? Date.now() + newRem * 1000 : null;
     saveStoredState(state);
     render();
@@ -1674,17 +2005,20 @@ function renderGameScreen(container, t) {
   document
     .getElementById("finishTimerEarlyBtn")
     ?.addEventListener("click", () => {
+      setTimerTensionActive(false);
       playFeedback("gong", [250, 100, 350]);
+      scoringBlitzExpanded = false;
       state.phase = "scoring";
       state.timerEndsAt = null;
       state.remaining = 0;
       saveStoredState(state);
       render();
-      smoothScrollTo("scoringSection", { block: "start", delay: 100 });
     });
 
+  // Bind Scoring Actions
   document.getElementById("restartTimerBtn")?.addEventListener("click", () => {
     playFeedback("click", 40);
+    scoringBlitzExpanded = false;
     state.phase = "briefing";
     state.remaining = state.timerDuration;
     state.timerEndsAt = null;
@@ -1692,133 +2026,131 @@ function renderGameScreen(container, t) {
     render();
   });
 
-  document.getElementById("skipToScoringBtn")?.addEventListener("click", () => {
-    playFeedback("click", 40);
-    state.phase = "scoring";
-    state.timerEndsAt = null;
-    state.remaining = 0;
-    saveStoredState(state);
-    render();
-    smoothScrollTo("scoringSection", { block: "start", delay: 100 });
-  });
-
-  document.getElementById("gameRulesLink")?.addEventListener("click", () => {
-    playFeedback("click", 35);
-    rulesModalOpen = true;
-    renderRulesModal(t);
-  });
-
-  // In-place scoring update helper: avoids full container re-render and eliminates scroll jumps
-  function updateScoringRow(pid) {
+  function updateScoringRow(pid, celebrateBonus = false) {
     const p = state.players.find((x) => x.id === pid);
     if (!p) return;
     const draft = state.draftScores[pid] || { points: 0, bonus: false };
     const roundScore = draft.points + (draft.bonus ? 1 : 0);
 
-    // Update score number display
+    const rowEl = document.getElementById(`scoringRow_${pid}`);
+    if (rowEl) {
+      rowEl.className = `p-2.5 sm:p-3 rounded-2xl border-2 transition-colors flex items-center justify-between gap-2 ${
+        draft.bonus
+          ? "bg-[#fffbeb] border-[#f0b429]"
+          : "bg-[#f5f1e7] border-[#e6decb]"
+      }`;
+      if (celebrateBonus && draft.bonus) {
+        rowEl.classList.remove("anim-bonus-row");
+        void rowEl.offsetWidth;
+        rowEl.classList.add("anim-bonus-row");
+      }
+    }
+
     const scoreVal = document.getElementById(`scoreVal_${pid}`);
     if (scoreVal) {
       scoreVal.textContent = String(draft.points);
+      scoreVal.classList.remove("anim-score-pop");
+      void scoreVal.offsetWidth;
+      scoreVal.classList.add("anim-score-pop");
     }
 
-    // Update dec & inc button disabled states
     const decBtn = container.querySelector(
       `[data-score-action="dec"][data-score-pid="${pid}"]`,
     );
-    if (decBtn) {
-      decBtn.disabled = draft.points <= 0;
-    }
+    if (decBtn) decBtn.disabled = draft.points <= 0;
 
     const incBtn = container.querySelector(
       `[data-score-action="inc"][data-score-pid="${pid}"]`,
     );
-    if (incBtn) {
-      incBtn.disabled = draft.points >= 6;
-    }
+    if (incBtn) incBtn.disabled = draft.points >= 6;
 
-    // Update bonus checkbox
     const chk = container.querySelector(`[data-bonus-pid="${pid}"]`);
     if (chk) chk.checked = !!draft.bonus;
 
-    const bonusLabel = document.getElementById(`bonusLabel_${pid}`);
-    if (bonusLabel) {
-      bonusLabel.className = `text-xs font-bold ${draft.bonus ? "text-[#31594b]" : "text-[#8b948d]"}`;
+    const pill = document.getElementById(`bonusPill_${pid}`);
+    if (pill) {
+      pill.className = `h-11 px-2.5 rounded-xl border-2 font-display font-extrabold text-xs inline-flex items-center gap-1 cursor-pointer select-none transition-all active:scale-95 ${
+        draft.bonus
+          ? "bg-[#ffd84d] border-[#c48300] text-[#13232d]"
+          : "bg-white border-[#e0d8c5] text-[#7a8c99]"
+      }`;
+      const starSpan = pill.querySelector("span");
+      if (starSpan) {
+        starSpan.className = draft.bonus ? "text-[#9a5c00]" : "text-[#b6c3cc]";
+      }
+      if (celebrateBonus && draft.bonus) {
+        pill.classList.remove("anim-bonus-burst");
+        void pill.offsetWidth;
+        pill.classList.add("anim-bonus-burst");
+      }
     }
 
-    // Update round and total badges
-    const scoreBadge = document.getElementById(`roundScoreBadge_${pid}`);
-    if (scoreBadge) scoreBadge.textContent = `+${roundScore}`;
-
-    const totalBadge = document.getElementById(`roundTotalBadge_${pid}`);
-    if (totalBadge)
-      totalBadge.textContent = t.roundTotalLabel.replace(
-        "{total}",
-        String(p.score + roundScore),
-      );
+    const totalEl = document.getElementById(`roundTotalBadge_${pid}`);
+    if (totalEl) {
+      totalEl.innerHTML = `${p.score} → <span class="text-[#0d9464] font-bold">${p.score + roundScore}</span>`;
+    }
   }
 
-  // Score + and - stepper buttons
   container.querySelectorAll("[data-score-action]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
-      const target = e.currentTarget;
-      const pid = target.dataset.scorePid;
-      const action = target.dataset.scoreAction;
-      const currentDraft = state.draftScores[pid] || {
-        points: 0,
-        bonus: false,
-      };
-      let newPts = currentDraft.points;
-
-      if (action === "inc" && newPts < 6) {
-        newPts += 1;
-      } else if (action === "dec" && newPts > 0) {
-        newPts -= 1;
-      } else {
-        return;
-      }
-
-      playFeedback("click", 30);
+      const pid = e.currentTarget.dataset.scorePid;
+      const action = e.currentTarget.dataset.scoreAction;
+      const cur = state.draftScores[pid] || { points: 0, bonus: false };
+      let newPts = cur.points;
+      if (action === "inc" && newPts < 6) newPts += 1;
+      else if (action === "dec" && newPts > 0) newPts -= 1;
+      else return;
 
       const autoBonus =
         newPts === 6
           ? true
-          : newPts < 6 && currentDraft.points === 6
+          : newPts < 6 && cur.points === 6
             ? false
-            : currentDraft.bonus;
+            : cur.bonus;
+      const justEarnedBonus = !cur.bonus && autoBonus;
+
+      if (justEarnedBonus) {
+        playFeedback("sparkle", [40, 45, 70]);
+      } else {
+        playFeedback("click", 30);
+      }
+
       state.draftScores[pid] = { points: newPts, bonus: autoBonus };
       saveStoredState(state);
-      updateScoringRow(pid);
+      updateScoringRow(pid, justEarnedBonus);
     });
   });
 
-  // Bonus checkboxes
   container.querySelectorAll("[data-bonus-pid]").forEach((chk) => {
     chk.addEventListener("change", (e) => {
-      playFeedback("click", 35);
-      const target = e.currentTarget;
-      const pid = target.dataset.bonusPid;
-      const currentDraft = state.draftScores[pid] || {
-        points: 0,
-        bonus: false,
-      };
+      const pid = e.currentTarget.dataset.bonusPid;
+      const cur = state.draftScores[pid] || { points: 0, bonus: false };
+      const nextBonus = e.currentTarget.checked;
+      const justEarnedBonus = !cur.bonus && nextBonus;
+
+      if (justEarnedBonus) {
+        playFeedback("sparkle", [40, 45, 70]);
+      } else {
+        playFeedback("click", 35);
+      }
+
       state.draftScores[pid] = {
-        points: currentDraft.points,
-        bonus: target.checked,
+        points: cur.points,
+        bonus: nextBonus,
       };
       saveStoredState(state);
-      updateScoringRow(pid);
+      updateScoringRow(pid, justEarnedBonus);
     });
   });
 
-  // Save round and advance
   document.getElementById("saveRoundBtn")?.addEventListener("click", () => {
+    dismissTimeUpOverlay();
     if (r >= 5) {
       playFeedback("fanfare", [150, 100, 250, 100, 400]);
     } else {
       playFeedback("click", 60);
     }
 
-    // Compute updated players totals
     state.players = state.players.map((p) => {
       const draft = state.draftScores[p.id] || { points: 0, bonus: false };
       const roundTotal = draft.points + (draft.bonus ? 1 : 0);
@@ -1829,8 +2161,11 @@ function renderGameScreen(container, t) {
       };
     });
 
-    // Mark ONLY the card that was active when fixing round results as used on device
-    markCardAsUsed(roundType, card.cardIndex, decksRU[roundType]?.length || 108);
+    markCardAsUsed(
+      roundType,
+      card.cardIndex,
+      decksRU[roundType]?.length || 108,
+    );
 
     state.history.push({
       roundIndex: r,
@@ -1842,17 +2177,18 @@ function renderGameScreen(container, t) {
       scores: { ...state.draftScores },
     });
 
-    // Check if game complete
+    scoringBlitzExpanded = false;
+
     if (r >= 5) {
       state.screen = "finish";
       state.phase = "scoring";
+      finishTab = "podium";
+      shouldCelebrateFinish = true;
       saveStoredState(state);
       render();
-      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
 
-    // Advance to next round
     const nextRound = r + 1;
     const nextType = ROUND_SEQUENCE[nextRound];
     let nextCard;
@@ -1878,17 +2214,51 @@ function renderGameScreen(container, t) {
     state.phase = "briefing";
     state.remaining = state.timerDuration;
     state.timerEndsAt = null;
+    topicChoiceRevealedRound = null;
 
     saveStoredState(state);
     render();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 }
 
-// Screen: Finish
+// ============================================================
+// SCREEN 4: FINISH (2 CLEAN ZERO-SCROLL TABS: PODIUM | DETAILS)
+// ============================================================
+function animateFinishCounters(container) {
+  const reduceMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const els = container.querySelectorAll("[data-countup-target]");
+  els.forEach((el) => {
+    const target = Number(el.dataset.countupTarget || 0);
+    const delay = Number(el.dataset.countupDelay || 0);
+    if (reduceMotion || target <= 0) {
+      el.textContent = String(target);
+      return;
+    }
+    el.textContent = "0";
+    window.setTimeout(() => {
+      const startTime = performance.now();
+      const duration = 680;
+      const step = (now) => {
+        const progress = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        el.textContent = String(Math.round(target * eased));
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          el.textContent = String(target);
+        }
+      };
+      requestAnimationFrame(step);
+    }, delay);
+  });
+}
+
 function renderFinishScreen(container, t) {
   if (!state) return;
 
+  const isRu = settings.language === "ru";
   const ranked = [...state.players].sort(
     (a, b) => b.score - a.score || b.bonus - a.bonus,
   );
@@ -1897,6 +2267,10 @@ function renderFinishScreen(container, t) {
     (p) => p.score === topPlayer.score && p.bonus === topPlayer.bonus,
   );
   const isTie = winners.length > 1;
+  const runCeremony = finishTab === "podium" && shouldCelebrateFinish;
+  if (runCeremony) {
+    shouldCelebrateFinish = false;
+  }
 
   const getPromptTitle = (type, cardIndex) => {
     const deck = settings.language === "en" ? decksEN : decksRU;
@@ -1908,172 +2282,238 @@ function renderFinishScreen(container, t) {
     return deck[type][cardIndex] || decksRU[type][cardIndex] || "";
   };
 
+  const confettiColors = [
+    "#ffd84d",
+    "#f56352",
+    "#1fc287",
+    "#38bdf8",
+    "#fb923c",
+    "#ffffff",
+  ];
+  const confettiOffset = runCeremony ? 0.62 : 0;
+  const confettiHtml = Array.from({ length: 28 }, (_, i) => {
+    const left = Math.round((i / 28) * 100);
+    const color = confettiColors[i % confettiColors.length];
+    const width = 7 + (i % 4);
+    const height = 11 + (i % 5);
+    const delay = (confettiOffset + ((i * 71) % 850) / 1000).toFixed(2);
+    const dur = (2.0 + ((i * 43) % 1100) / 1000).toFixed(2);
+    const drift = (i % 2 === 0 ? 1 : -1) * (16 + (i % 5) * 10);
+    const spin = (i % 2 === 0 ? 1 : -1) * (320 + (i % 4) * 90);
+    return `<span class="confetti-piece" style="left:${left}%;width:${width}px;height:${height}px;background:${color};--delay:${delay}s;--dur:${dur}s;--drift-x:${drift}px;--spin:${spin}deg;"></span>`;
+  }).join("");
+
   container.innerHTML = `
-    <div class="max-w-3xl mx-auto px-3 sm:px-4 py-5 sm:py-10 space-y-5 sm:space-y-7 animate-in fade-in duration-300">
-      <div class="bg-linear-to-b from-[#192722] to-[#121c18] text-white border border-[#2d4239] rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-center shadow-lg relative overflow-hidden">
-        <div class="relative z-10 space-y-3 sm:space-y-4">
-          <div class="inline-flex items-center justify-center w-14 h-14 sm:w-18 sm:h-18 rounded-full bg-[#e3c174]/20 border border-[#e3c174]/40 text-[#e3c174] shadow-inner mb-1 text-3xl">
-            🏆
-          </div>
-
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.8 rounded-full bg-white/10 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#aeb9b2]">
-            <span>✨</span>
-            <span>${escapeHtml(t.gameComplete)}</span>
-          </div>
-
-          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight font-serif text-[#fffefa] break-words leading-tight">
-            ${
-              isTie
-                ? escapeHtml(
-                    t.winnersTie.replace(
-                      "{names}",
-                      winners.map((w) => w.name).join(" & "),
-                    ),
-                  )
-                : escapeHtml(t.winnerTitle.replace("{name}", topPlayer.name))
-            }
-          </h1>
-
-          <p class="text-xs sm:text-sm text-[#aeb9b2] max-w-md mx-auto break-words">
-            ${
-              isTie
-                ? `${winners[0].score} ${escapeHtml(t.pointsWord)} · ${winners[0].bonus} ${escapeHtml(t.bonusesWord)}`
-                : `${topPlayer.score} ${escapeHtml(t.pointsWord)} · ${topPlayer.bonus} ${escapeHtml(t.bonusesWord)}`
-            }
-          </p>
-
-          <div class="pt-1 text-[11px] sm:text-xs text-[#8c9c91] break-words">
-            ${escapeHtml(t.tieBreakerNote)}
-          </div>
-        </div>
+    <div class="flex-1 flex flex-col justify-between max-w-2xl w-full mx-auto px-3.5 sm:px-6 pt-2 pb-5 min-h-[calc(100dvh-61px)] gap-3.5 anim-screen">
+      <!-- Solid Segmented Tab Switcher -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#183342] border border-[#2b5064] shrink-0">
+        <button id="finishTabPodium" type="button"
+          class="min-h-[40px] rounded-xl font-display font-extrabold text-xs sm:text-sm transition-all cursor-pointer ${
+            finishTab === "podium"
+              ? "bg-[#ffd84d] text-[#13232d] shadow-xs"
+              : "text-[#a4c5d6] hover:text-white"
+          }">
+          ${escapeHtml(isRu ? "Победитель" : "Podium")}
+        </button>
+        <button id="finishTabDetails" type="button"
+          class="min-h-[40px] rounded-xl font-display font-extrabold text-xs sm:text-sm transition-all cursor-pointer ${
+            finishTab === "details"
+              ? "bg-[#ffd84d] text-[#13232d] shadow-xs"
+              : "text-[#a4c5d6] hover:text-white"
+          }">
+          ${escapeHtml(isRu ? "Таблица и раунды" : "Scores & rounds")}
+        </button>
       </div>
 
-      <div class="bg-[#fffefa] border border-[#dfdfd6] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xs space-y-4 sm:space-y-5">
-        <h2 class="text-base sm:text-lg font-extrabold text-[#18231f] flex items-center gap-2">
-          <span>🎖️</span>
-          <span>${escapeHtml(t.finalScoreboard)}</span>
-        </h2>
-
-        <div class="space-y-2 sm:space-y-2.5">
-          ${ranked
-            .map((player, idx) => {
-              const isWinner = winners.some((w) => w.id === player.id);
-              return `
-              <div class="flex items-center justify-between p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border transition-all ${isWinner ? "bg-[#fcfaf3] border-[#e7d8b5] shadow-2xs ring-1 ring-[#e7d8b5]" : "bg-[#fafbfa] border-[#e5e8e3]"}">
-                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                  <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center font-extrabold text-xs sm:text-sm shrink-0 ${idx === 0 ? "bg-[#e3c174] text-[#111c19]" : idx === 1 ? "bg-[#cfd5d1] text-[#2c3831]" : idx === 2 ? "bg-[#dfbc98] text-[#3e2b19]" : "bg-[#eef1ed] text-[#717b73]"}">
-                    ${idx + 1}
-                  </div>
-                  <div class="min-w-0">
-                    <div class="font-extrabold text-xs sm:text-base text-[#18231f] flex items-center gap-1.5 truncate">
-                      <span class="truncate">${escapeHtml(player.name)}</span>
-                      ${isWinner ? '<span class="text-[#d8ad58]">★</span>' : ""}
-                    </div>
-                    <span class="text-[11px] sm:text-xs text-[#717b73]">
-                      ${player.bonus} ${escapeHtml(t.bonusesWord)}
-                    </span>
-                  </div>
-                </div>
-
-                <div class="text-right shrink-0">
-                  <div class="font-mono font-black text-lg sm:text-2xl text-[#18231f] leading-none">
-                    ${player.score}
-                  </div>
-                  <span class="text-[10px] sm:text-xs font-semibold text-[#717b73]">${escapeHtml(t.pointsWord)}</span>
-                </div>
+      ${
+        finishTab === "podium"
+          ? `
+        <!-- VIEW 1: CEREMONIAL PODIUM -->
+        <div class="flex-1 flex flex-col justify-center space-y-4">
+          <div class="deck-card-frame bg-gradient-to-br from-[#174b63] via-[#12384c] to-[#0e2a39] border-2 border-[#357391] p-5 sm:p-7 text-center text-white relative overflow-hidden ${runCeremony ? "anim-podium-hero" : ""}" ${runCeremony ? 'style="animation-delay: 580ms;"' : ""}>
+            <div class="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+              ${confettiHtml}
+            </div>
+            <div class="relative z-10 flex flex-col items-center space-y-2.5">
+              <div class="w-16 h-16 hex-crest bg-gradient-to-b from-[#ffe26a] to-[#f0a10a] text-[#13232d] flex items-center justify-center shadow-lg anim-crest-float">
+                <div class="w-7 h-7">${ICONS.trophy}</div>
               </div>
-            `;
-            })
-            .join("")}
+              <div class="text-[11px] font-display font-extrabold uppercase tracking-widest text-[#ffd84d]">
+                ${escapeHtml(t.gameComplete)}
+              </div>
+              <h1 class="font-display font-black text-2xl sm:text-3xl leading-tight text-balance">
+                ${
+                  isTie
+                    ? escapeHtml(
+                        t.winnersTie.replace(
+                          "{names}",
+                          winners.map((w) => w.name).join(" & "),
+                        ),
+                      )
+                    : escapeHtml(t.winnerTitle.replace("{name}", topPlayer.name))
+                }
+              </h1>
+              <div class="font-mono font-extrabold text-sm text-[#cfe6f2] tabular-nums">
+                <span ${runCeremony ? `data-countup-target="${topPlayer.score}" data-countup-delay="680"` : ""}>${topPlayer.score}</span> ${escapeHtml(t.pointsWord)} · ${topPlayer.bonus} ${escapeHtml(t.bonusesWord)}
+              </div>
+            </div>
+          </div>
+
+          ${
+            ranked.length >= 3
+              ? `
+            <div class="grid grid-cols-3 gap-2.5 items-end pt-1">
+              <!-- 2nd (reveals 2nd in ceremony) -->
+              <div class="paper-card p-3 text-center space-y-1 ${runCeremony ? "anim-podium-rise" : "anim-stagger"}" style="animation-delay: ${runCeremony ? "380ms" : "80ms"};">
+                <div class="w-8 h-8 mx-auto rounded-xl bg-[#dce6ec] text-[#334854] font-display font-black text-xs flex items-center justify-center">2</div>
+                <div class="font-display font-extrabold text-xs sm:text-sm text-[#18262f] truncate">${escapeHtml(ranked[1].name)}</div>
+                <div class="font-mono font-black text-xl text-[#334854] tabular-nums leading-none" ${runCeremony ? `data-countup-target="${ranked[1].score}" data-countup-delay="420"` : ""}>${ranked[1].score}</div>
+              </div>
+              <!-- 1st (reveals last with fanfare!) -->
+              <div class="paper-card p-3.5 text-center space-y-1.5 border-2 border-[#f0a10a] -translate-y-1.5 ${runCeremony ? "anim-podium-rise" : "anim-stagger"}" style="animation-delay: ${runCeremony ? "660ms" : "40ms"};">
+                <div class="w-9 h-9 mx-auto rounded-xl bg-[#ffd84d] text-[#13232d] flex items-center justify-center">${ICONS.crown}</div>
+                <div class="font-display font-black text-sm sm:text-base text-[#18262f] truncate">${escapeHtml(ranked[0].name)}</div>
+                <div class="font-mono font-black text-2xl text-[#0d9464] tabular-nums leading-none" ${runCeremony ? `data-countup-target="${ranked[0].score}" data-countup-delay="700"` : ""}>${ranked[0].score}</div>
+              </div>
+              <!-- 3rd (reveals 1st in ceremony) -->
+              <div class="paper-card p-3 text-center space-y-1 ${runCeremony ? "anim-podium-rise" : "anim-stagger"}" style="animation-delay: ${runCeremony ? "120ms" : "120ms"};">
+                <div class="w-8 h-8 mx-auto rounded-xl bg-[#fed7aa] text-[#9a3412] font-display font-black text-xs flex items-center justify-center">3</div>
+                <div class="font-display font-extrabold text-xs sm:text-sm text-[#18262f] truncate">${escapeHtml(ranked[2].name)}</div>
+                <div class="font-mono font-black text-xl text-[#9a3412] tabular-nums leading-none" ${runCeremony ? `data-countup-target="${ranked[2].score}" data-countup-delay="180"` : ""}>${ranked[2].score}</div>
+              </div>
+            </div>
+          `
+              : ""
+          }
+
+          ${
+            ranked.length > 3
+              ? `
+            <div class="surface-dark-card px-3.5 py-2.5 flex items-center gap-2 overflow-x-auto text-xs font-bold text-[#d5e8f2] ${runCeremony ? "anim-stagger" : ""}" ${runCeremony ? 'style="animation-delay: 860ms;"' : ""}>
+              ${ranked
+                .slice(3)
+                .map(
+                  (p, i) => `
+                <span class="shrink-0 whitespace-nowrap">${i + 4}. ${escapeHtml(p.name)} <span class="text-[#ffd84d] font-mono">${p.score}</span></span>
+              `,
+                )
+                .join('<span class="text-[#4a748a]">·</span>')}
+            </div>
+          `
+              : ""
+          }
         </div>
+      `
+          : `
+        <!-- VIEW 2: FULL SCOREBOARD & ROUND BREAKDOWN -->
+        <div class="paper-card flex-1 min-h-0 flex flex-col p-4 overflow-hidden anim-step-next">
+          <div class="flex-1 overflow-y-auto space-y-4 pr-0.5 min-h-0">
+            <div class="space-y-1.5">
+              ${ranked
+                .map(
+                  (p, idx) => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-2xl ${idx === 0 ? "bg-[#fff6d6] border border-[#facc15]" : "bg-[#f5f1e7]"}">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-7 h-7 rounded-xl font-display font-black text-xs flex items-center justify-center shrink-0 ${AVATAR_PALETTES[idx % AVATAR_PALETTES.length]}">
+                      ${idx + 1}
+                    </span>
+                    <span class="font-display font-extrabold text-sm text-[#18262f] truncate">${escapeHtml(p.name)}</span>
+                  </div>
+                  <div class="flex items-baseline gap-2.5 tabular-nums shrink-0">
+                    <span class="text-xs font-semibold text-[#667a87]">${p.bonus} ${escapeHtml(t.bonusShort)}</span>
+                    <span class="font-mono font-black text-base text-[#18262f]">${p.score}</span>
+                  </div>
+                </div>
+              `,
+                )
+                .join("")}
+            </div>
 
-        <div class="pt-1">
-          <button id="toggleHistoryBtn" class="w-full min-h-[44px] py-2.5 px-3 rounded-xl border border-[#dfdfd6] hover:bg-[#f6f7f5] active:scale-98 text-xs font-bold text-[#47534b] flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-            <span>📊</span>
-            <span>${escapeHtml(t.viewRoundBreakdown)}</span>
-          </button>
-
-          <div id="historyTableContainer" class="hidden mt-3 overflow-x-auto -mx-1 sm:mx-0 rounded-xl border border-[#dfdfd6] shadow-2xs overscroll-x-contain">
-            <table class="w-full text-left text-xs border-collapse min-w-[360px]">
-              <thead>
-                <tr class="border-b border-[#dfdfd6] text-[#717b73] font-bold uppercase text-[10px] bg-[#faf9f5]">
-                  <th class="py-2.5 px-2.5 sticky left-0 bg-[#faf9f5] z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">${escapeHtml(t.roundCol)}</th>
-                  <th class="py-2.5 px-2">${escapeHtml(t.themeCol)}</th>
-                  ${ranked
-                    .map(
-                      (p) => `
-                    <th class="py-2.5 px-1.5 text-right truncate max-w-[65px]">${escapeHtml(p.name)}</th>
-                  `,
-                    )
+            <div class="overflow-x-auto rounded-2xl border border-[#e6decb]">
+              <table class="w-full text-left text-xs border-collapse min-w-[330px]">
+                <thead>
+                  <tr class="border-b border-[#e6decb] text-[#5e727f] font-display font-bold uppercase text-[10px] bg-[#f5f1e7]">
+                    <th class="py-2 px-2.5 sticky left-0 bg-[#f5f1e7] z-10">${escapeHtml(t.roundCol)}</th>
+                    <th class="py-2 px-2">${escapeHtml(t.themeCol)}</th>
+                    ${ranked
+                      .map(
+                        (p) =>
+                          `<th class="py-2 px-1.5 text-right truncate max-w-[64px]">${escapeHtml(p.name)}</th>`,
+                      )
+                      .join("")}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#efe8d8] bg-white">
+                  ${state.history
+                    .map((h, rIdx) => {
+                      const stTheme = getRoundTheme(h.type);
+                      const title = getPromptTitle(h.type, h.cardIndex);
+                      return `
+                      <tr>
+                        <td class="py-2 px-2.5 font-display font-bold whitespace-nowrap sticky left-0 bg-white z-10">
+                          <span class="inline-flex items-center gap-1 ${stTheme.badgeText}">
+                            <span class="w-3.5 h-3.5">${stTheme.icon}</span>
+                            <span>${rIdx + 1}</span>
+                          </span>
+                        </td>
+                        <td class="py-2 px-2 text-[#4c606c] max-w-[125px] truncate" title="${escapeHtml(title)}">${escapeHtml(title)}</td>
+                        ${ranked
+                          .map((p) => {
+                            const sc = h.scores[p.id];
+                            if (!sc)
+                              return '<td class="py-2 px-1.5 text-right text-[#b5c2ca]">–</td>';
+                            const tot = sc.points + (sc.bonus ? 1 : 0);
+                            return `<td class="py-2 px-1.5 text-right font-mono font-bold tabular-nums text-[#18262f]">${tot}${sc.bonus ? '<span class="text-[#d97706]">*</span>' : ""}</td>`;
+                          })
+                          .join("")}
+                      </tr>
+                    `;
+                    })
                     .join("")}
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-[#edf0eb] bg-white">
-                ${state.history
-                  .map((h, rIdx) => {
-                    const rIcon =
-                      h.type === "owl" ? "🦉" : h.type === "lark" ? "🐦" : "⚡";
-                    const title = getPromptTitle(h.type, h.cardIndex);
-                    return `
-                    <tr class="hover:bg-[#f9faf8]">
-                      <td class="py-2.5 px-2.5 font-bold whitespace-nowrap text-[11px] sticky left-0 bg-white z-10 shadow-[2px_0_4px_rgba(0,0,0,0.03)]">
-                        ${rIcon} Р${rIdx + 1}
-                      </td>
-                      <td class="py-2.5 px-2 text-[#5a645e] max-w-[130px] sm:max-w-[180px] truncate" title="${escapeHtml(title)}">
-                        ${escapeHtml(title)}
-                      </td>
-                      ${ranked
-                        .map((p) => {
-                          const score = h.scores[p.id];
-                          if (!score)
-                            return '<td class="py-2.5 px-1.5 text-right text-[#b2bab4]">-</td>';
-                          const total = score.points + (score.bonus ? 1 : 0);
-                          return `
-                          <td class="py-2.5 px-1.5 text-right font-mono font-bold text-xs">
-                            ${total}${score.bonus ? '<span class="text-[#31594b] font-black">*</span>' : ""}
-                          </td>
-                        `;
-                        })
-                        .join("")}
-                    </tr>
-                  `;
-                  })
-                  .join("")}
-              </tbody>
-            </table>
-            <p class="text-[10px] sm:text-[11px] text-[#818c83] p-2.5 bg-[#faf9f5] border-t border-[#dfdfd6] break-words">
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[11px] font-medium text-[#667a87]">
               ${escapeHtml(t.bonusAsteriskNote)}
             </p>
           </div>
         </div>
+      `
+      }
 
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-3 border-t border-[#dfdfd6]">
-          <button id="finishHomeBtn" class="w-full sm:w-auto min-h-[46px] px-4 py-2.5 rounded-xl bg-[#e8ebe5] hover:bg-[#dde1d9] active:scale-95 text-[#18231f] font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-            <span>🏠</span>
-            <span>${escapeHtml(t.homeBtn)}</span>
-          </button>
+      <!-- Bottom Thumb-Zone Actions -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button id="finishHomeBtn" type="button"
+          class="tile-btn min-h-[54px] px-4 text-white font-display font-bold text-sm gap-1.5 cursor-pointer shrink-0">
+          ${ICONS.home}
+          <span>${escapeHtml(isRu ? "В меню" : "Home")}</span>
+        </button>
 
-          <button id="rematchBtn" class="w-full sm:w-auto min-h-[48px] px-5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-[#31594b] hover:bg-[#25483b] active:scale-98 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-[#31594b]/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-            <span>↻</span>
-            <span>${escapeHtml(t.playAgainSamePlayers)}</span>
-          </button>
-        </div>
+        <button id="rematchBtn" type="button"
+          class="btn-gold-3d flex-1 min-h-[54px] px-5 font-display font-black text-sm sm:text-base uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+          ${ICONS.refresh}
+          <span>${escapeHtml(t.playAgainSamePlayers)}</span>
+        </button>
       </div>
     </div>
   `;
 
-  document.getElementById("toggleHistoryBtn")?.addEventListener("click", () => {
+  if (runCeremony) {
+    animateFinishCounters(container);
+  }
+
+  document.getElementById("finishTabPodium")?.addEventListener("click", () => {
+    if (finishTab === "podium") return;
     playFeedback("click", 30);
-    const tableEl = document.getElementById("historyTableContainer");
-    if (tableEl) {
-      const isHidden = tableEl.classList.toggle("hidden");
-      if (!isHidden) {
-        smoothScrollTo("historyTableContainer", {
-          block: "nearest",
-          delay: 50,
-        });
-      }
-    }
+    finishTab = "podium";
+    render();
+  });
+
+  document.getElementById("finishTabDetails")?.addEventListener("click", () => {
+    if (finishTab === "details") return;
+    playFeedback("click", 30);
+    finishTab = "details";
+    render();
   });
 
   document.getElementById("finishHomeBtn")?.addEventListener("click", () => {
@@ -2081,7 +2521,6 @@ function renderFinishScreen(container, t) {
     state.screen = "home";
     saveStoredState(state);
     render();
-    window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
   document.getElementById("rematchBtn")?.addEventListener("click", () => {
@@ -2124,12 +2563,787 @@ function renderFinishScreen(container, t) {
       updatedAt: Date.now(),
     };
 
+    lastAnimatedCardKey = "";
+    topicChoiceRevealedRound = null;
+    scoringBlitzExpanded = false;
+    shouldCelebrateFinish = false;
     saveStoredState(state);
     render();
   });
 }
 
-// Modal: Rules
+// ============================================================
+// MODAL: DECKS SHOWCASE
+// ============================================================
+function renderDecksModal(t) {
+  const modal = document.getElementById("decksModal");
+  if (!modal) return;
+  if (!decksModalOpen) {
+    modal.innerHTML = "";
+    return;
+  }
+
+  const isRu = settings.language === "ru";
+  const usedCards = loadUsedCards();
+  const owlTotal = decksRU.owl.length;
+  const larkTotal = decksRU.lark.length;
+  const blitzTotal = decksRU.blitz.length;
+  const owlRemain = Math.max(0, owlTotal - (usedCards.owl?.length || 0));
+  const larkRemain = Math.max(0, larkTotal - (usedCards.lark?.length || 0));
+  const blitzRemain = Math.max(0, blitzTotal - (usedCards.blitz?.length || 0));
+  const hasUsedAny =
+    owlRemain < owlTotal || larkRemain < larkTotal || blitzRemain < blitzTotal;
+
+  modal.innerHTML = `
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-3.5 bg-[#09151c]/80 anim-modal-backdrop" data-decks-dismiss>
+      <section class="w-full max-w-md overflow-hidden rounded-[26px] border-2 border-[#2d5366] bg-[#fffdf7] text-[#18262f] shadow-2xl anim-modal-pop" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-between px-5 py-4 bg-[#173240] text-white">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-9 h-9 rounded-xl bg-[#24485c] flex items-center justify-center text-[#ffd84d] shrink-0">${ICONS.cards}</span>
+            <div class="min-w-0">
+              <h2 class="font-display font-black text-base truncate">
+                ${escapeHtml(t.decksTitle.replace("{count}", String(owlTotal)))}
+              </h2>
+              <p class="text-[11px] font-medium text-[#9fc2d4] truncate">
+                ${escapeHtml(isRu ? "Случайные задания без повторов" : "Random non-repeating prompts")}
+              </p>
+            </div>
+          </div>
+          <button id="closeDecksBtn" type="button" class="w-9 h-9 rounded-xl bg-[#24485c] hover:bg-[#2f5d75] flex items-center justify-center cursor-pointer shrink-0">
+            ${ICONS.close}
+          </button>
+        </div>
+
+        <div class="p-4 space-y-2.5">
+          <div class="flex items-center gap-3 p-3 rounded-2xl bg-[#eff6ff] border border-[#bfdbfe]">
+            <div class="w-11 h-11 rounded-2xl bg-[#1d4ed8] text-white p-2 shrink-0">${ICONS.owl}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline justify-between gap-2">
+                <h3 class="font-display font-extrabold text-sm text-[#1e3a8a]">${escapeHtml(t.owlName)}</h3>
+                <span class="font-mono font-bold text-xs text-[#1d4ed8] tabular-nums">${owlRemain}/${owlTotal}</span>
+              </div>
+              <p class="text-xs font-medium text-[#3b5278] leading-snug mt-0.5">${escapeHtml(t.owlDesc)}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 p-3 rounded-2xl bg-[#fff7ed] border border-[#fed7aa]">
+            <div class="w-11 h-11 rounded-2xl bg-[#ea580c] text-[#fef08a] p-2 shrink-0">${ICONS.lark}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline justify-between gap-2">
+                <h3 class="font-display font-extrabold text-sm text-[#9a3412]">${escapeHtml(t.larkName)}</h3>
+                <span class="font-mono font-bold text-xs text-[#c2410c] tabular-nums">${larkRemain}/${larkTotal}</span>
+              </div>
+              <p class="text-xs font-medium text-[#7a4f34] leading-snug mt-0.5">${escapeHtml(t.larkDesc)}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 p-3 rounded-2xl bg-[#fef2f2] border border-[#fecaca]">
+            <div class="w-11 h-11 rounded-2xl bg-[#dc2626] text-white p-2 shrink-0">${ICONS.blitz}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline justify-between gap-2">
+                <h3 class="font-display font-extrabold text-sm text-[#991b1b]">${escapeHtml(t.blitzName)}</h3>
+                <span class="font-mono font-bold text-xs text-[#dc2626] tabular-nums">${blitzRemain}/${blitzTotal}</span>
+              </div>
+              <p class="text-xs font-medium text-[#7a4444] leading-snug mt-0.5">${escapeHtml(t.blitzDesc)}</p>
+            </div>
+          </div>
+
+          <p class="text-[11px] font-medium text-[#637682] px-1 pt-1 leading-relaxed">
+            ${escapeHtml(t.deckCycleNotice.replace("{count}", String(owlTotal)))}
+          </p>
+
+          ${
+            hasUsedAny
+              ? `
+            <button id="resetDecksCycleBtn" type="button"
+              class="w-full min-h-[42px] rounded-xl bg-[#e7f2f6] hover:bg-[#d5e8ef] text-[#14536b] font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+              ${ICONS.refresh}
+              <span>${escapeHtml(isRu ? "Сбросить историю сыгранных карт" : "Reset played cards history")}</span>
+            </button>
+          `
+              : ""
+          }
+        </div>
+      </section>
+    </div>
+  `;
+
+  const close = () => {
+    playFeedback("click", 30);
+    decksModalOpen = false;
+    modal.innerHTML = "";
+  };
+
+  modal
+    .querySelector("[data-decks-dismiss]")
+    ?.addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) close();
+    });
+  document.getElementById("closeDecksBtn")?.addEventListener("click", close);
+  document
+    .getElementById("resetDecksCycleBtn")
+    ?.addEventListener("click", () => {
+      playFeedback("click", 40);
+      resetUsedCards();
+      renderDecksModal(t);
+      if (state?.screen === "setup" && setupStep === 2) render();
+    });
+}
+
+// ============================================================
+// MODAL: LIVE STANDINGS
+// ============================================================
+function renderStandingsModal(t) {
+  const modal = document.getElementById("standingsModal");
+  if (!modal) return;
+  if (!standingsModalOpen) {
+    modal.innerHTML = "";
+    return;
+  }
+
+  const players = state?.players || [];
+  const sorted = [...players].sort(
+    (a, b) => b.score - a.score || b.bonus - a.bonus,
+  );
+  const hostPlayer =
+    state?.players?.[state.round % state.players.length] || null;
+
+  modal.innerHTML = `
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-3.5 bg-[#09151c]/80 anim-modal-backdrop" data-standings-dismiss>
+      <section class="w-full max-w-md overflow-hidden rounded-[26px] border-2 border-[#2d5366] bg-[#fffdf7] text-[#18262f] shadow-2xl anim-modal-pop" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-between px-5 py-4 bg-[#173240] text-white">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-9 h-9 rounded-xl bg-[#24485c] flex items-center justify-center text-[#ffd84d] shrink-0">${ICONS.trophy}</span>
+            <h2 class="font-display font-black text-base truncate">${escapeHtml(t.currentStandings)}</h2>
+          </div>
+          <button id="closeStandingsBtn" type="button" class="w-9 h-9 rounded-xl bg-[#24485c] hover:bg-[#2f5d75] flex items-center justify-center cursor-pointer shrink-0">
+            ${ICONS.close}
+          </button>
+        </div>
+
+        <div class="p-4 space-y-2 max-h-[65vh] overflow-y-auto">
+          ${sorted
+            .map(
+              (p, idx) => `
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl ${idx === 0 && p.score > 0 ? "bg-[#fff6d6] border border-[#facc15]" : "bg-[#f5f1e7]"}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-7 h-7 rounded-xl font-display font-black text-xs flex items-center justify-center shrink-0 ${AVATAR_PALETTES[idx % AVATAR_PALETTES.length]}">
+                  ${idx + 1}
+                </span>
+                <span class="font-display font-extrabold text-sm text-[#18262f] truncate">${escapeHtml(p.name)}</span>
+                ${hostPlayer && p.id === hostPlayer.id ? `<span class="text-[#d97706] shrink-0">${ICONS.crown}</span>` : ""}
+              </div>
+              <div class="flex items-baseline gap-2.5 tabular-nums shrink-0">
+                <span class="text-xs font-semibold text-[#667a87]">${p.bonus} ${escapeHtml(t.bonusShort)}</span>
+                <span class="font-mono font-black text-base text-[#18262f]">${p.score}</span>
+              </div>
+            </div>
+          `,
+            )
+            .join("")}
+        </div>
+      </section>
+    </div>
+  `;
+
+  const close = () => {
+    playFeedback("click", 30);
+    standingsModalOpen = false;
+    modal.innerHTML = "";
+  };
+
+  modal
+    .querySelector("[data-standings-dismiss]")
+    ?.addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) close();
+    });
+  document
+    .getElementById("closeStandingsBtn")
+    ?.addEventListener("click", close);
+}
+
+// ============================================================
+// MODAL: ROUND INFO & STRICTNESS GUIDE
+// ============================================================
+function renderRoundInfoModal(t) {
+  const modal = document.getElementById("roundInfoModal");
+  if (!modal) return;
+  if (!roundInfoModalOpen || !state?.card) {
+    modal.innerHTML = "";
+    return;
+  }
+
+  const card = state.card;
+  const roundType = card.type;
+  const theme = getRoundTheme(roundType);
+  const strictness = state.strictness;
+
+  modal.innerHTML = `
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-3.5 bg-[#09151c]/80 anim-modal-backdrop" data-roundinfo-dismiss>
+      <section class="w-full max-w-md overflow-hidden rounded-[26px] border-2 border-[#2d5366] bg-[#fffdf7] text-[#18262f] shadow-2xl anim-modal-pop" role="dialog" aria-modal="true">
+        <div class="${theme.cardClass} px-5 py-4 text-white flex items-center justify-between gap-2 border-0 rounded-none">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 shrink-0 text-[#ffd84d]">${theme.icon}</span>
+            <h2 class="font-display font-black text-base truncate">${escapeHtml(t[`${roundType}Name`])} · ${state.round + 1}/6</h2>
+          </div>
+          <button id="closeRoundInfoBtn" type="button" class="w-9 h-9 rounded-xl bg-[#000000]/25 hover:bg-[#000000]/35 flex items-center justify-center cursor-pointer shrink-0">
+            ${ICONS.close}
+          </button>
+        </div>
+
+        <div class="p-4 space-y-3 max-h-[72vh] overflow-y-auto text-xs sm:text-sm">
+          <div class="p-3.5 rounded-2xl bg-[#f5f1e7] border border-[#e6decb]">
+            <div class="font-display font-extrabold text-sm text-[#18262f]">${escapeHtml(card.title)}</div>
+            ${
+              roundType === "blitz" && card.items
+                ? `<ol class="mt-2 grid grid-cols-1 gap-1 text-xs font-bold text-[#b91c1c]">${card.items.map((it, i) => `<li>${i + 1}. ${escapeHtml(it)}</li>`).join("")}</ol>`
+                : ""
+            }
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-[#e7f2f6] border border-[#c7dfe8] space-y-1">
+            <div class="font-display font-extrabold text-xs text-[#14536b]">${escapeHtml(t.scoringRuleTitle)}</div>
+            <p class="text-xs font-medium text-[#2c4a57] leading-relaxed">${escapeHtml(t[`${roundType}ScoringInstruction`])}</p>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-[#fff8e1] border border-[#f8df94] text-[#6b4806] text-xs leading-relaxed">
+            <span class="font-display font-extrabold">${escapeHtml(t.strictnessPrefix)}: ${escapeHtml(strictness === "high" ? t.strictnessHighTag : strictness === "medium" ? t.strictnessMedTag : t.strictnessLowTag)}.</span>
+            <span> ${escapeHtml(strictness === "high" ? t.strictnessHighRule : strictness === "medium" ? t.strictnessMedRule : t.strictnessLowRule)}</span>
+          </div>
+
+          <p class="text-xs font-medium text-[#637682] px-1 leading-relaxed">${escapeHtml(t.disputeNote)}</p>
+        </div>
+      </section>
+    </div>
+  `;
+
+  const close = () => {
+    playFeedback("click", 30);
+    roundInfoModalOpen = false;
+    modal.innerHTML = "";
+  };
+
+  modal
+    .querySelector("[data-roundinfo-dismiss]")
+    ?.addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) close();
+    });
+  document
+    .getElementById("closeRoundInfoBtn")
+    ?.addEventListener("click", close);
+}
+
+// ============================================================
+// MODAL: TOPIC CHOICE (HOST PICKS 1 OF 2)
+// ============================================================
+function renderTopicChoice(t) {
+  const modal = document.getElementById("topicChoiceModal");
+  if (!modal) return;
+  if (!state?.topicChoices?.length) {
+    modal.innerHTML = "";
+    modal.style.display = "none";
+    modal.style.zIndex = "";
+    return;
+  }
+
+  const isRu = settings.language === "ru";
+  const type = state.card.type;
+  const theme = getRoundTheme(type);
+  const host =
+    state.players?.[state.round % state.players.length] || state.players?.[0];
+  const handoffKey = `${state.round}_${state.startedAt || 0}`;
+  const isRevealed = topicChoiceRevealedRound === handoffKey;
+
+  if (modal.parentElement !== document.body) document.body.appendChild(modal);
+  modal.style.display = "block";
+  modal.style.position = "fixed";
+  modal.style.inset = "0";
+  modal.style.zIndex = "9999";
+
+  if (!isRevealed) {
+    // STEP 1: HOST HANDOFF PRIVACY SCREEN (SO OTHERS DON'T PEEK AT THE 2 TOPICS)
+    modal.innerHTML = `
+      <div class="fixed inset-0 flex items-center justify-center overflow-y-auto p-4 bg-[#09151c]/88 anim-modal-backdrop">
+        <section class="my-auto w-full max-w-sm overflow-hidden rounded-[28px] border-2 border-[#2d5366] bg-[#fffdf7] text-[#18262f] shadow-2xl anim-modal-pop" role="dialog" aria-modal="true" aria-labelledby="hostHandoffTitle">
+          <div class="${theme.cardClass} px-5 py-4 text-white border-0 rounded-none flex items-center justify-between gap-2">
+            <div class="inline-flex items-center gap-1.5 text-xs font-display font-extrabold uppercase tracking-wider text-white/95">
+              <span class="w-4 h-4 text-[#ffd84d]">${theme.icon}</span>
+              <span>${escapeHtml(t[`${type}Name`])} · ${state.round + 1}/6</span>
+            </div>
+            <button id="topicLanguageBtn" type="button"
+              class="min-w-[40px] h-8 px-2.5 rounded-xl bg-[#000000]/25 hover:bg-[#000000]/35 text-xs font-display font-extrabold text-[#ffd84d] transition-colors cursor-pointer shrink-0">
+              ${isRu ? "RU" : "EN"}
+            </button>
+          </div>
+
+          <div class="p-6 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto hex-crest bg-gradient-to-b from-[#ffe26a] to-[#f0a10a] text-[#13232d] flex items-center justify-center shadow-md anim-crest-float">
+              <div class="w-7 h-7">${ICONS.crown}</div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-xs font-display font-bold uppercase tracking-wider text-[#637682]">
+                ${escapeHtml(isRu ? "Передайте телефон ведущему" : "Pass phone to the host")}
+              </div>
+              <h2 id="hostHandoffTitle" class="font-display font-black text-2xl text-[#18262f] leading-tight">
+                ${escapeHtml(host ? host.name : isRu ? "Ведущий" : "Host")}
+              </h2>
+              <p class="text-xs font-semibold text-[#637682]">
+                ${escapeHtml(isRu ? "Остальные игроки не подсматривают!" : "Other players — no peeking!")}
+              </p>
+            </div>
+
+            <button id="revealTopicChoicesBtn" type="button"
+              class="btn-gold-3d w-full min-h-[56px] px-5 font-display font-black text-sm sm:text-base uppercase tracking-wide flex items-center justify-center gap-2 cursor-pointer">
+              <span>${escapeHtml(isRu ? "Показать 2 темы" : "Show 2 topics")}</span>
+              <span>→</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    `;
+
+    document
+      .getElementById("topicLanguageBtn")
+      ?.addEventListener("click", () => {
+        settings.language = settings.language === "ru" ? "en" : "ru";
+        saveStoredSettings(settings);
+        if (state?.card)
+          state.card = getCardData(state.card.type, state.card.cardIndex);
+        if (state?.topicChoices) {
+          state.topicChoices = state.topicChoices.map((choice) =>
+            getCardData(choice.type, choice.cardIndex),
+          );
+        }
+        saveStoredState(state);
+        playFeedback("click", 35);
+        render();
+      });
+
+    document
+      .getElementById("revealTopicChoicesBtn")
+      ?.addEventListener("click", () => {
+        playFeedback("flip", 40);
+        topicChoiceRevealedRound = handoffKey;
+        renderTopicChoice(translations[settings.language]);
+      });
+    return;
+  }
+
+  // STEP 2: HOST PICKS 1 OF 2 TOPICS
+  modal.innerHTML = `
+    <div class="fixed inset-0 flex items-center justify-center overflow-y-auto p-3.5 sm:p-5 bg-[#09151c]/82">
+      <section class="my-auto w-full max-w-md overflow-hidden rounded-[26px] border-2 border-[#2d5366] bg-[#fffdf7] text-[#18262f] shadow-2xl anim-card-flip-in" role="dialog" aria-modal="true" aria-labelledby="topicChoiceTitle">
+        <div class="${theme.cardClass} px-5 py-5 text-white border-0 rounded-none">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="inline-flex items-center gap-1.5 text-xs font-display font-extrabold uppercase tracking-wider text-white/90">
+                <span class="w-4 h-4 text-[#ffd84d]">${theme.icon}</span>
+                <span>${escapeHtml(t[`${type}Name`])} · ${state.round + 1}/6</span>
+              </div>
+              <h2 id="topicChoiceTitle" class="mt-1 font-display font-black text-xl leading-tight">
+                ${isRu ? "Выберите тему раунда" : "Choose this round’s topic"}
+              </h2>
+            </div>
+            <button id="topicLanguageBtn" type="button"
+              class="min-w-[40px] h-9 px-3 rounded-xl bg-[#000000]/25 hover:bg-[#000000]/35 text-xs font-display font-extrabold text-[#ffd84d] transition-colors cursor-pointer shrink-0">
+              ${isRu ? "RU" : "EN"}
+            </button>
+          </div>
+
+          ${
+            host
+              ? `
+            <div class="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#ffd84d] text-[#13232d] px-3 py-1.5 font-display font-extrabold text-xs shadow-xs">
+              <span>${ICONS.crown}</span>
+              <span>${isRu ? "Ведущий:" : "Host:"} ${escapeHtml(host.name)}</span>
+            </div>
+          `
+              : ""
+          }
+        </div>
+
+        <div class="p-4 space-y-2.5">
+          ${state.topicChoices
+            .map(
+              (choice, index) => `
+            <button type="button" data-topic-index="${index}"
+              class="group w-full min-h-[72px] p-3.5 rounded-2xl border-2 border-[#e6decb] bg-[#f5f1e7] hover:border-[#195f7a] hover:bg-[#edf5f8] active:scale-[0.98] flex items-center gap-3 text-left transition-all cursor-pointer">
+              <span class="w-10 h-10 rounded-xl bg-[#173240] text-[#ffd84d] font-display font-black text-base flex items-center justify-center shrink-0">
+                ${index + 1}
+              </span>
+              <span class="font-display font-extrabold text-base text-[#18262f] leading-snug flex-1">
+                ${escapeHtml(choice.title)}
+              </span>
+              <span class="text-[#8a9ba6] group-hover:text-[#195f7a] transition-colors shrink-0">
+                ${ICONS.chevronRight}
+              </span>
+            </button>
+          `,
+            )
+            .join("")}
+
+          <div class="pt-1.5">
+            <button type="button" id="replaceTopicChoicesBtn"
+              class="w-full min-h-[44px] rounded-xl bg-[#e7f2f6] hover:bg-[#d5e8ef] active:scale-[0.99] font-display font-bold text-xs sm:text-sm text-[#14536b] flex items-center justify-center gap-2 transition-all cursor-pointer">
+              ${ICONS.refresh}
+              <span>${escapeHtml(isRu ? "Заменить карточки" : "Draw other topics")}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+
+  document.getElementById("topicLanguageBtn")?.addEventListener("click", () => {
+    settings.language = settings.language === "ru" ? "en" : "ru";
+    saveStoredSettings(settings);
+    if (state?.card)
+      state.card = getCardData(state.card.type, state.card.cardIndex);
+    if (state?.topicChoices) {
+      state.topicChoices = state.topicChoices.map((choice) =>
+        getCardData(choice.type, choice.cardIndex),
+      );
+    }
+    saveStoredState(state);
+    playFeedback("click", 35);
+    render();
+  });
+
+  document
+    .getElementById("replaceTopicChoicesBtn")
+    ?.addEventListener("click", () => {
+      playFeedback("flip", 45);
+      const currentIndices = state.topicChoices.map((c) => c.cardIndex);
+      const newDraw = drawTopicChoices(type, currentIndices);
+      state.topicChoices = newDraw.choices;
+      state.card = newDraw.choices[0];
+      saveStoredState(state);
+      renderTopicChoice(translations[settings.language]);
+    });
+
+  modal.querySelectorAll("[data-topic-index]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.card = state.topicChoices[Number(button.dataset.topicIndex)];
+      state.topicChoices = null;
+      topicChoiceOpen = false;
+      lastAnimatedCardKey = "";
+      modal.style.display = "none";
+      modal.innerHTML = "";
+      saveStoredState(state);
+      playFeedback("click", 45);
+      render();
+    });
+  });
+}
+
+// ============================================================
+// MODAL: SETTINGS (CLEAN — WITH REINSTALL APP MOVED HERE!)
+// ============================================================
+function renderSettingsModal(t) {
+  const modal = document.getElementById("settingsModal");
+  if (!modal) return;
+  if (!settingsModalOpen) {
+    modal.innerHTML = "";
+    return;
+  }
+
+  const isRu = settings.language === "ru";
+  const isSound = settings.soundEnabled;
+  const isVibrate = settings.vibrationEnabled;
+  const cardStyle = settings.cardStyle === "deck" ? "deck" : "classic";
+  const canInstallPWA =
+    !isAppInstalled && (!!deferredInstallPrompt || isIOSDevice);
+
+  const toggleSwitch = (active) => `
+    <span class="w-12 h-7 rounded-full p-1 transition-colors flex items-center shrink-0 ${
+      active ? "bg-[#0d9464]" : "bg-[#cbd5db]"
+    }">
+      <span class="w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+        active ? "translate-x-5" : "translate-x-0"
+      }"></span>
+    </span>
+  `;
+
+  modal.innerHTML = `
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-3.5 bg-[#09151c]/80 anim-modal-backdrop" data-settings-dismiss>
+      <section class="w-full max-w-md overflow-hidden rounded-[26px] border-2 border-[#2d5366] bg-[#fffdf7] text-[#18262f] shadow-2xl anim-modal-pop" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-between px-5 py-4 bg-[#173240] text-white">
+          <h2 class="font-display font-black text-base sm:text-lg">
+            ${escapeHtml(isRu ? "Настройки" : "Settings")}
+          </h2>
+          <button id="closeSettingsBtn" type="button" class="w-9 h-9 rounded-xl bg-[#24485c] hover:bg-[#2f5d75] flex items-center justify-center cursor-pointer">
+            ${ICONS.close}
+          </button>
+        </div>
+
+        <div class="p-4 space-y-2.5 max-h-[80vh] overflow-y-auto">
+          <button id="modalSoundToggle" type="button"
+            class="w-full p-3 rounded-2xl bg-[#f5f1e7] hover:bg-[#ece6d7] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-xl ${isSound ? "bg-[#dff5ec] text-[#0d9464]" : "bg-[#e5ebee] text-[#7a8c99]"} flex items-center justify-center shrink-0">
+                ${ICONS.volume}
+              </span>
+              <div class="min-w-0">
+                <div class="font-display font-bold text-sm text-[#18262f]">${escapeHtml(t.soundSettingLabel)}</div>
+                <div class="text-xs font-medium text-[#637682] leading-snug">${escapeHtml(t.soundSettingDesc)}</div>
+              </div>
+            </div>
+            ${toggleSwitch(isSound)}
+          </button>
+
+          <button id="modalVibrateToggle" type="button"
+            class="w-full p-3 rounded-2xl bg-[#f5f1e7] hover:bg-[#ece6d7] flex items-center justify-between gap-3 text-left transition-colors cursor-pointer">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-xl ${isVibrate ? "bg-[#dff5ec] text-[#0d9464]" : "bg-[#e5ebee] text-[#7a8c99]"} flex items-center justify-center shrink-0">
+                ${ICONS.vibrate}
+              </span>
+              <div class="min-w-0">
+                <div class="font-display font-bold text-sm text-[#18262f]">${escapeHtml(t.vibrationSettingLabel)}</div>
+                <div class="text-xs font-medium text-[#637682] leading-snug">${escapeHtml(t.vibrationSettingDesc)}</div>
+              </div>
+            </div>
+            ${toggleSwitch(isVibrate)}
+          </button>
+
+          <!-- Card Layout Style Selector (Modern vs Board-Game Deck) -->
+          <div class="w-full p-3 rounded-2xl bg-[#f5f1e7] space-y-2.5">
+            <div class="flex items-center gap-3">
+              <span class="w-10 h-10 rounded-xl bg-[#e7f2f6] text-[#195f7a] flex items-center justify-center shrink-0">
+                ${ICONS.cards}
+              </span>
+              <div class="min-w-0">
+                <div class="font-display font-bold text-sm text-[#18262f]">
+                  ${escapeHtml(isRu ? "Дизайн карточек заданий" : "Prompt card design")}
+                </div>
+                <div class="text-xs font-medium text-[#637682] leading-snug">
+                  ${escapeHtml(isRu ? "Обычный или с рамкой и индексами настольной колоды" : "Modern card or boxed tabletop deck with corner 6-indices")}
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" data-card-style="classic"
+                class="min-h-[42px] px-3 rounded-xl font-display font-extrabold text-xs transition-all cursor-pointer active:scale-95 ${
+                  cardStyle === "classic"
+                    ? "bg-[#195f7a] text-white shadow-[0_3px_0_#104054]"
+                    : "bg-white text-[#2a3c47] border border-[#e0d8c5] hover:bg-[#faf7ef]"
+                }">
+                ${escapeHtml(isRu ? "Современный" : "Modern")}
+              </button>
+              <button type="button" data-card-style="deck"
+                class="min-h-[42px] px-3 rounded-xl font-display font-extrabold text-xs transition-all cursor-pointer active:scale-95 flex items-center justify-center gap-1.5 ${
+                  cardStyle === "deck"
+                    ? "bg-[#195f7a] text-white shadow-[0_3px_0_#104054]"
+                    : "bg-white text-[#2a3c47] border border-[#e0d8c5] hover:bg-[#faf7ef]"
+                }">
+                <span class="inline-flex items-center justify-center w-4 h-4 rounded-sm border border-current text-[10px] leading-none font-black">6</span>
+                <span>${escapeHtml(isRu ? "Настольная колода" : "Board deck")}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Always-On Screen Wake Info -->
+          <div class="w-full p-3 rounded-2xl bg-[#f5f1e7] flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-10 h-10 rounded-xl bg-[#dff5ec] text-[#0d9464] flex items-center justify-center shrink-0">
+                ${ICONS.sun}
+              </span>
+              <div class="min-w-0">
+                <div class="font-display font-bold text-sm text-[#18262f]">
+                  ${escapeHtml(t.screenWakeSettingLabel)}
+                </div>
+                <div class="text-xs font-medium text-[#637682] leading-snug">
+                  ${escapeHtml(isRu ? "Экран не гаснет во время работы программы" : "Display stays awake while app is open")}
+                </div>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-[#dff5ec] text-[#0a754e] font-display font-extrabold text-[11px] shrink-0">
+              ${escapeHtml(isRu ? "Всегда вкл." : "Always on")}
+            </span>
+          </div>
+
+          ${
+            canInstallPWA
+              ? `
+            <button id="settingsInstallBtn" type="button"
+              class="w-full min-h-[44px] px-4 rounded-xl bg-[#dff5ec] hover:bg-[#cbeddf] text-[#0a754e] font-display font-bold text-xs flex items-center justify-center gap-2 cursor-pointer">
+              ${ICONS.install}
+              <span>${escapeHtml(t.installApp)}</span>
+            </button>
+          `
+              : ""
+          }
+
+          <!-- Relocated Reinstall / Update App Item -->
+          <div class="pt-2.5 mt-1 border-t border-[#ebe2ce] space-y-2">
+            <div class="px-0.5">
+              <div class="font-display font-extrabold text-xs text-[#18262f]">
+                ${escapeHtml(t.reinstallAppTitle)}
+              </div>
+              <p class="text-[11px] font-medium text-[#637682] leading-snug mt-0.5">
+                ${escapeHtml(t.reinstallAppDesc)}
+              </p>
+            </div>
+            <div id="reinstallAppStatus" class="hidden"></div>
+            <button id="reinstallAppBtn" type="button"
+              class="w-full min-h-[42px] px-3 rounded-xl border border-[#c7dfe8] bg-[#e7f2f6] hover:bg-[#d5e8ef] text-[#14536b] font-display font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60">
+              ${ICONS.refresh}
+              <span>${escapeHtml(t.reinstallAppBtn)}</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+
+  const close = () => {
+    playFeedback("click", 30);
+    settingsModalOpen = false;
+    modal.innerHTML = "";
+  };
+
+  modal
+    .querySelector("[data-settings-dismiss]")
+    ?.addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) close();
+    });
+  document.getElementById("closeSettingsBtn")?.addEventListener("click", close);
+
+  document.getElementById("modalSoundToggle")?.addEventListener("click", () => {
+    unlockAudio();
+    settings.soundEnabled = !settings.soundEnabled;
+    saveStoredSettings(settings);
+    if (settings.soundEnabled) soundEffects.click(false);
+    if (settings.vibrationEnabled) soundEffects.vibrate(35);
+    renderSettingsModal(t);
+  });
+
+  document
+    .getElementById("modalVibrateToggle")
+    ?.addEventListener("click", () => {
+      settings.vibrationEnabled = !settings.vibrationEnabled;
+      saveStoredSettings(settings);
+      if (settings.soundEnabled) soundEffects.click(false);
+      if (settings.vibrationEnabled) soundEffects.vibrate(55);
+      renderSettingsModal(t);
+    });
+
+  modal.querySelectorAll("[data-card-style]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      const nextStyle = e.currentTarget.dataset.cardStyle === "deck" ? "deck" : "classic";
+      if (settings.cardStyle === nextStyle) return;
+      settings.cardStyle = nextStyle;
+      saveStoredSettings(settings);
+      playFeedback("flip", 35);
+      render();
+    });
+  });
+
+  document
+    .getElementById("settingsInstallBtn")
+    ?.addEventListener("click", () => {
+      playFeedback("click", 40);
+      settingsModalOpen = false;
+      modal.innerHTML = "";
+      triggerPWAInstall();
+    });
+
+  document
+    .getElementById("reinstallAppBtn")
+    ?.addEventListener("click", () => {
+      playFeedback("click", 45);
+      reinstallAppCache(
+        document.getElementById("reinstallAppBtn"),
+        document.getElementById("reinstallAppStatus"),
+        t,
+      );
+    });
+}
+
+// ============================================================
+// MODAL: HOME CONFIRM
+// ============================================================
+function renderHomeConfirm(t) {
+  const modal = document.getElementById("homeConfirmModal");
+  if (!modal) return;
+  if (!homeConfirmOpen) {
+    modal.innerHTML = "";
+    modal.style.display = "none";
+    modal.style.zIndex = "";
+    return;
+  }
+
+  if (modal.parentElement !== document.body) document.body.appendChild(modal);
+  modal.style.display = "block";
+  modal.style.position = "fixed";
+  modal.style.inset = "0";
+  modal.style.zIndex = "9998";
+
+  const isRu = settings.language === "ru";
+  modal.innerHTML = `
+    <div class="fixed inset-0 flex items-center justify-center p-4 bg-[#09151c]/80 anim-modal-backdrop" data-home-dismiss>
+      <section class="w-full max-w-sm overflow-hidden rounded-[26px] border-2 border-[#2d5366] bg-[#fffdf7] text-[#18262f] shadow-2xl anim-modal-pop" role="alertdialog" aria-modal="true">
+        <div class="flex items-center gap-3 bg-[#173240] px-5 py-4 text-white">
+          <span class="w-10 h-10 rounded-xl bg-[#24485c] flex items-center justify-center text-[#ffd84d] shrink-0">${ICONS.home}</span>
+          <div>
+            <div class="text-[11px] font-display font-bold uppercase tracking-wider text-[#9fc2d4]">${escapeHtml(t.appName)}</div>
+            <h2 class="font-display font-black text-base">${isRu ? "Выйти в главное меню?" : "Return to main menu?"}</h2>
+          </div>
+        </div>
+        <p class="px-5 py-4 text-sm font-medium leading-relaxed text-[#4f626e]">
+          ${isRu ? "Партия сохранится автоматически — вы сможете продолжить с главного экрана." : "Your game is saved automatically — resume it anytime from the home screen."}
+        </p>
+        <div class="flex gap-2.5 p-4 pt-0">
+          <button id="cancelHomeBtn" type="button"
+            class="flex-1 min-h-[46px] rounded-2xl bg-[#f3efe4] hover:bg-[#e8e1d1] font-display font-bold text-sm text-[#18262f] cursor-pointer">
+            ${isRu ? "Остаться" : "Stay"}
+          </button>
+          <button id="confirmHomeBtn" type="button"
+            class="flex-1 btn-ocean-3d min-h-[46px] font-display font-extrabold text-sm cursor-pointer">
+            ${isRu ? "В меню" : "Go home"}
+          </button>
+        </div>
+      </section>
+    </div>
+  `;
+
+  const close = () => {
+    playFeedback("click", 30);
+    homeConfirmOpen = false;
+    modal.style.display = "none";
+    modal.style.zIndex = "";
+    modal.innerHTML = "";
+  };
+
+  modal
+    .querySelector("[data-home-dismiss]")
+    ?.addEventListener("click", (event) => {
+      if (event.target === event.currentTarget) close();
+    });
+  document.getElementById("cancelHomeBtn")?.addEventListener("click", close);
+  document.getElementById("confirmHomeBtn")?.addEventListener("click", () => {
+    playFeedback("click", 45);
+    homeConfirmOpen = false;
+    modal.style.display = "none";
+    modal.style.zIndex = "";
+    modal.innerHTML = "";
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    if (state) {
+      state.screen = "home";
+      state.phase = "briefing";
+      state.timerEndsAt = null;
+      saveStoredState(state);
+    }
+    render();
+  });
+}
+
+// ============================================================
+// MODAL: RULES (PURE, CONCISE GAME RULES — NO REINSTALL CLUTTER)
+// ============================================================
 function renderRulesModal(t) {
   let modal = document.getElementById("rulesModal");
   if (!modal) {
@@ -2137,7 +3351,6 @@ function renderRulesModal(t) {
     modal.id = "rulesModal";
     document.body.appendChild(modal);
   }
-
   if (!rulesModalOpen) {
     modal.innerHTML = "";
     return;
@@ -2146,138 +3359,77 @@ function renderRulesModal(t) {
   const currentStrictness = state?.strictness || settings.defaultStrictness;
 
   modal.innerHTML = `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div class="relative w-full max-w-xl max-h-[92vh] flex flex-col bg-[#fffefa] text-[#18231f] rounded-2xl sm:rounded-3xl shadow-xl border border-[#dfdfd6] overflow-hidden" role="dialog" aria-modal="true">
-        <div class="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 bg-[#13231d] text-white">
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#09151c]/80 anim-modal-backdrop" data-rules-dismiss>
+      <div class="relative w-full max-w-lg max-h-[88vh] flex flex-col bg-[#fffdf7] text-[#18262f] rounded-[26px] border-2 border-[#2d5366] shadow-2xl overflow-hidden anim-modal-pop" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-between px-5 py-4 bg-[#173240] text-white shrink-0">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-8 h-8 rounded-lg bg-[#e3c174]/20 border border-[#e3c174]/40 flex items-center justify-center text-[#e3c174] shrink-0 font-bold">
-              ?
-            </div>
-            <div class="min-w-0">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-[#98a79d] truncate">
-                ${escapeHtml(t.rulesModalSubtitle)}
-              </p>
-              <h2 class="text-base sm:text-lg font-extrabold tracking-tight truncate">
-                ${escapeHtml(t.rulesModalTitle)}
-              </h2>
-            </div>
+            <span class="w-9 h-9 rounded-xl bg-[#24485c] flex items-center justify-center text-[#ffd84d] shrink-0">${ICONS.book}</span>
+            <h2 class="font-display font-black text-base sm:text-lg truncate">${escapeHtml(t.rulesModalTitle)}</h2>
           </div>
-          <button id="closeRulesBtn" class="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all cursor-pointer shrink-0 font-bold text-base" aria-label="${escapeHtml(t.rulesClose)}">
-            ✕
+          <button id="closeRulesBtn" type="button" class="w-9 h-9 rounded-xl bg-[#24485c] hover:bg-[#2f5d75] flex items-center justify-center cursor-pointer shrink-0">
+            ${ICONS.close}
           </button>
         </div>
 
-        <div class="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-4 text-xs sm:text-sm leading-relaxed overscroll-contain">
-          <section class="bg-[#f5f7f3] border border-[#dce3da] rounded-xl p-3 sm:p-4">
-            <div class="flex items-start gap-2.5">
-              <span class="text-base shrink-0 mt-0.5">🏆</span>
-              <div>
-                <h3 class="font-bold text-xs sm:text-sm text-[#18231f] mb-1">${escapeHtml(t.rulesGoal)}</h3>
-                <p class="text-[#47534b] text-[11px] sm:text-xs leading-relaxed break-words">${escapeHtml(t.rulesGoalText)}</p>
-                <div class="mt-2 flex flex-wrap gap-1.5 text-[10px] sm:text-xs font-semibold">
-                  <span class="px-2 py-0.5 rounded-md bg-[#e9edf6] text-[#2b4372]">1 & 4: ${escapeHtml(t.owlName)}</span>
-                  <span class="px-2 py-0.5 rounded-md bg-[#f7e9d9] text-[#7a4611]">2 & 5: ${escapeHtml(t.larkName)}</span>
-                  <span class="px-2 py-0.5 rounded-md bg-[#eee6f4] text-[#59336e]">3 & 6: ${escapeHtml(t.blitzName)}</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section class="space-y-2.5">
-            <h3 class="font-bold text-xs sm:text-sm text-[#18231f] flex items-center gap-1.5">
-              <span>✨</span>
-              <span>${escapeHtml(t.rulesRoundsSummary)}</span>
-            </h3>
-
-            <div class="border border-[#e1e5ee] bg-[#f8faff] rounded-xl p-3">
-              <div class="flex items-center gap-2 font-extrabold text-[#2d426a] mb-1">
-                <span class="w-5 h-5 rounded-md bg-[#495f8c] text-white flex items-center justify-center text-[10px]">
-                  ${escapeHtml(t.owlShort)}
-                </span>
-                <span class="text-xs sm:text-sm">${escapeHtml(t.rulesOwlHeader)}</span>
-              </div>
-              <p class="text-[#3b4754] text-[11px] sm:text-xs break-words leading-relaxed">
-                <b>${escapeHtml(t.rulesOwlTask)}</b><br/>
-                ${escapeHtml(t.rulesOwlScore)}
-              </p>
-            </div>
-
-            <div class="border border-[#eedecb] bg-[#fffaf4] rounded-xl p-3">
-              <div class="flex items-center gap-2 font-extrabold text-[#7c440d] mb-1">
-                <span class="w-5 h-5 rounded-md bg-[#9a6325] text-white flex items-center justify-center text-[10px]">
-                  ${escapeHtml(t.larkShort)}
-                </span>
-                <span class="text-xs sm:text-sm">${escapeHtml(t.rulesLarkHeader)}</span>
-              </div>
-              <p class="text-[#59422e] text-[11px] sm:text-xs break-words leading-relaxed">
-                <b>${escapeHtml(t.rulesLarkTask)}</b><br/>
-                ${escapeHtml(t.rulesLarkScore)}
-              </p>
-            </div>
-
-            <div class="border border-[#e7daee] bg-[#fbf8fd] rounded-xl p-3">
-              <div class="flex items-center gap-2 font-extrabold text-[#592c73] mb-1">
-                <span class="w-5 h-5 rounded-md bg-[#77528b] text-white flex items-center justify-center text-[10px]">
-                  ${escapeHtml(t.blitzShort)}
-                </span>
-                <span class="text-xs sm:text-sm">${escapeHtml(t.rulesBlitzHeader)}</span>
-              </div>
-              <p class="text-[#4e355b] text-[11px] sm:text-xs break-words leading-relaxed">
-                <b>${escapeHtml(t.rulesBlitzTask)}</b><br/>
-                ${escapeHtml(t.rulesBlitzScore)}
-              </p>
-            </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-3 text-xs leading-relaxed overscroll-contain">
+          <section class="bg-[#f5f1e7] border border-[#e6decb] rounded-2xl p-3.5 space-y-1">
+            <h3 class="font-display font-extrabold text-sm text-[#18262f]">${escapeHtml(t.rulesGoal)}</h3>
+            <p class="text-[#4a5d69] font-medium">${escapeHtml(t.rulesGoalText)}</p>
           </section>
 
           <section class="space-y-2">
-            <h3 class="font-bold text-xs sm:text-sm text-[#18231f] flex items-center gap-1.5">
-              <span>✓</span>
-              <span>${escapeHtml(t.rulesStrictnessTitle)}</span>
-            </h3>
-            <div class="grid gap-2">
-              <div class="p-2.5 rounded-xl border text-[11px] sm:text-xs ${currentStrictness === "high" ? "bg-[#31594b]/10 border-[#31594b] font-medium" : "bg-white border-[#dfdfd6]"}">
-                <div class="font-bold text-[#18231f] leading-snug">${escapeHtml(t.strictnessHigh)}</div>
-                <div class="text-[#5a645e] mt-0.5 leading-relaxed break-words">${escapeHtml(t.strictnessHighDesc)}</div>
+            <div class="border border-[#bfdbfe] bg-[#eff6ff] rounded-2xl p-3 space-y-1">
+              <div class="flex items-center gap-2 font-display font-extrabold text-[#1d4ed8]">
+                <span class="w-4 h-4 shrink-0">${ICONS.owl}</span>
+                <span>${escapeHtml(t.rulesOwlHeader)}</span>
               </div>
-              <div class="p-2.5 rounded-xl border text-[11px] sm:text-xs ${currentStrictness === "medium" ? "bg-[#31594b]/10 border-[#31594b] font-medium" : "bg-white border-[#dfdfd6]"}">
-                <div class="font-bold text-[#18231f] leading-snug">${escapeHtml(t.strictnessMed)}</div>
-                <div class="text-[#5a645e] mt-0.5 leading-relaxed break-words">${escapeHtml(t.strictnessMedDesc)}</div>
+              <p class="text-[#354c6e]"><b>${escapeHtml(t.rulesOwlTask)}</b><br/>${escapeHtml(t.rulesOwlScore)}</p>
+            </div>
+
+            <div class="border border-[#fed7aa] bg-[#fff7ed] rounded-2xl p-3 space-y-1">
+              <div class="flex items-center gap-2 font-display font-extrabold text-[#c2410c]">
+                <span class="w-4 h-4 shrink-0">${ICONS.lark}</span>
+                <span>${escapeHtml(t.rulesLarkHeader)}</span>
               </div>
-              <div class="p-2.5 rounded-xl border text-[11px] sm:text-xs ${currentStrictness === "low" ? "bg-[#31594b]/10 border-[#31594b] font-medium" : "bg-white border-[#dfdfd6]"}">
-                <div class="font-bold text-[#18231f] leading-snug">${escapeHtml(t.strictnessLow)}</div>
-                <div class="text-[#5a645e] mt-0.5 leading-relaxed break-words">${escapeHtml(t.strictnessLowDesc)}</div>
+              <p class="text-[#70492e]"><b>${escapeHtml(t.rulesLarkTask)}</b><br/>${escapeHtml(t.rulesLarkScore)}</p>
+            </div>
+
+            <div class="border border-[#fecaca] bg-[#fef2f2] rounded-2xl p-3 space-y-1">
+              <div class="flex items-center gap-2 font-display font-extrabold text-[#b91c1c]">
+                <span class="w-4 h-4 shrink-0">${ICONS.blitz}</span>
+                <span>${escapeHtml(t.rulesBlitzHeader)}</span>
               </div>
+              <p class="text-[#753e3e]"><b>${escapeHtml(t.rulesBlitzTask)}</b><br/>${escapeHtml(t.rulesBlitzScore)}</p>
             </div>
           </section>
 
-          <section class="bg-[#fff9e6] border border-[#f0deab] rounded-xl p-3 text-[#634e1c]">
-            <div class="flex items-start gap-2">
-              <span class="text-base shrink-0 mt-0.5">⚠️</span>
-              <div>
-                <h4 class="font-bold text-xs text-[#4d3a0e] mb-0.5">${escapeHtml(t.rulesDisputesTitle)}</h4>
-                <p class="text-[11px] sm:text-xs leading-relaxed break-words">${escapeHtml(t.rulesDisputesText)}</p>
+          <section class="space-y-1.5">
+            <h3 class="font-display font-extrabold text-sm text-[#18262f]">${escapeHtml(t.rulesStrictnessTitle)}</h3>
+            ${[
+              { id: "high", title: t.strictnessHigh, desc: t.strictnessHighDesc },
+              { id: "medium", title: t.strictnessMed, desc: t.strictnessMedDesc },
+              { id: "low", title: t.strictnessLow, desc: t.strictnessLowDesc },
+            ]
+              .map(
+                (item) => `
+              <div class="p-2.5 rounded-xl border ${currentStrictness === item.id ? "bg-[#e7f2f6] border-[#195f7a]" : "bg-[#f5f1e7] border-[#e6decb]"}">
+                <div class="font-display font-bold text-[#18262f]">${escapeHtml(item.title)}</div>
+                <div class="text-[#526470] mt-0.5">${escapeHtml(item.desc)}</div>
               </div>
-            </div>
+            `,
+              )
+              .join("")}
           </section>
 
-          <section class="border border-[#dce3da] bg-[#f5f7f3] rounded-xl p-3 space-y-2.5">
-            <div class="flex items-start gap-2">
-              <span class="text-base shrink-0 mt-0.5">🔄</span>
-              <div class="min-w-0">
-                <h4 class="font-bold text-xs text-[#18231f] mb-0.5">${escapeHtml(t.reinstallAppTitle)}</h4>
-                <p class="text-[11px] sm:text-xs text-[#47534b] leading-relaxed break-words">${escapeHtml(t.reinstallAppDesc)}</p>
-              </div>
-            </div>
-            <div id="reinstallAppStatus" class="hidden"></div>
-            <button id="reinstallAppBtn" type="button" class="w-full min-h-[42px] px-4 py-2 rounded-xl border border-[#31594b]/30 bg-white hover:bg-[#eef3ee] active:scale-98 text-[#31594b] font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait">
-              <span>↻</span>
-              <span>${escapeHtml(t.reinstallAppBtn)}</span>
-            </button>
+          <section class="bg-[#fff8e1] border border-[#f8df94] rounded-2xl p-3 text-[#6b4806]">
+            <h4 class="font-display font-extrabold mb-0.5">${escapeHtml(t.rulesDisputesTitle)}</h4>
+            <p class="font-medium">${escapeHtml(t.rulesDisputesText)}</p>
           </section>
         </div>
 
-        <div class="px-4 py-2.5 sm:py-3 bg-[#f6f5f0] border-t border-[#dfdfd6] flex justify-end">
-          <button id="closeRulesBottomBtn" class="w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-xl bg-[#31594b] hover:bg-[#25483b] active:scale-95 text-white font-bold text-xs sm:text-sm transition-all cursor-pointer shadow-2xs">
+        <div class="px-4 py-3 bg-[#f5f1e7] border-t border-[#e6decb] shrink-0">
+          <button id="closeRulesBottomBtn" type="button"
+            class="btn-gold-3d w-full min-h-[48px] font-display font-black text-sm uppercase tracking-wide cursor-pointer">
             ${escapeHtml(t.rulesClose)}
           </button>
         </div>
@@ -2291,26 +3443,23 @@ function renderRulesModal(t) {
     modal.innerHTML = "";
   };
 
+  modal
+    .querySelector("[data-rules-dismiss]")
+    ?.addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) closeModal();
+    });
   document
     .getElementById("closeRulesBtn")
     ?.addEventListener("click", closeModal);
   document
     .getElementById("closeRulesBottomBtn")
     ?.addEventListener("click", closeModal);
-  document
-    .getElementById("reinstallAppBtn")
-    ?.addEventListener("click", () => {
-      playFeedback("click", 45);
-      const btn = document.getElementById("reinstallAppBtn");
-      const status = document.getElementById("reinstallAppStatus");
-      reinstallAppCache(btn, status, t);
-    });
 }
 
 async function reinstallAppCache(btnEl, statusEl, t) {
   if (btnEl) btnEl.disabled = true;
   if (statusEl) {
-    statusEl.className = "text-[11px] font-medium text-[#47534b] px-1";
+    statusEl.className = "text-xs font-semibold text-[#4a5d69] px-1";
     statusEl.textContent = t.reinstallChecking;
     statusEl.classList.remove("hidden");
   }
@@ -2322,11 +3471,8 @@ async function reinstallAppCache(btnEl, statusEl, t) {
 
     const probeUrl = `./index.html?cache_bust=${Date.now()}`;
     const res = await fetch(probeUrl, { cache: "no-store" });
-    if (!res.ok) {
-      throw new Error("FETCH_FAILED");
-    }
+    if (!res.ok) throw new Error("FETCH_FAILED");
 
-    // Delete ONLY this app's caches so other GitHub Pages apps remain untouched
     if (typeof caches !== "undefined") {
       const keys = await caches.keys();
       await Promise.all(
@@ -2336,7 +3482,6 @@ async function reinstallAppCache(btnEl, statusEl, t) {
       );
     }
 
-    // Unregister ONLY this app's Service Worker scope (./)
     if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
       const targetScope = new URL("./", window.location.href).href;
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -2348,7 +3493,7 @@ async function reinstallAppCache(btnEl, statusEl, t) {
     }
 
     if (statusEl) {
-      statusEl.className = "text-[11px] font-semibold text-[#31594b] px-1";
+      statusEl.className = "text-xs font-bold text-[#0d9464] px-1";
       statusEl.textContent = t.reinstallReloading;
     }
 
@@ -2361,7 +3506,7 @@ async function reinstallAppCache(btnEl, statusEl, t) {
     if (btnEl) btnEl.disabled = false;
     if (statusEl) {
       statusEl.className =
-        "text-[11px] font-semibold text-[#9b2c2c] bg-[#fdf2f2] border border-[#f5c6c6] rounded-lg px-2.5 py-2";
+        "text-xs font-bold text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-xl px-3 py-2";
       statusEl.textContent = t.reinstallOfflineError;
       statusEl.classList.remove("hidden");
     }
@@ -2398,27 +3543,29 @@ function renderIOSInstallModal(t) {
   }
 
   modal.innerHTML = `
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs" data-ios-install-dismiss>
-      <section class="w-full max-w-sm overflow-hidden rounded-2xl border border-[#dfdfd6] bg-[#fffefa] text-[#18231f] shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle">
-        <div class="flex items-center justify-between bg-[#13231d] px-5 py-4 text-white">
+    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#09151c]/80 anim-modal-backdrop" data-ios-install-dismiss>
+      <section class="w-full max-w-sm overflow-hidden rounded-[26px] border-2 border-[#2d5366] bg-[#fffdf7] text-[#18262f] shadow-2xl anim-modal-pop" role="dialog" aria-modal="true">
+        <div class="flex items-center justify-between bg-[#173240] px-5 py-4 text-white">
           <div class="flex items-center gap-2.5 min-w-0">
-            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#e3c174]/40 bg-[#e3c174]/15 text-lg text-[#e3c174]">📲</span>
-            <h2 id="iosInstallTitle" class="text-base font-extrabold truncate">${escapeHtml(t.iosInstallTitle)}</h2>
+            <span class="w-9 h-9 rounded-xl bg-[#24485c] flex items-center justify-center text-[#ffd84d] shrink-0">${ICONS.install}</span>
+            <h2 class="font-display font-black text-base truncate">${escapeHtml(t.iosInstallTitle)}</h2>
           </div>
-          <button id="closeIOSInstallTopBtn" type="button" class="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-white/80 hover:text-white hover:bg-white/10 cursor-pointer font-bold">✕</button>
+          <button id="closeIOSInstallTopBtn" type="button" class="w-9 h-9 rounded-xl bg-[#24485c] hover:bg-[#2f5d75] flex items-center justify-center cursor-pointer">${ICONS.close}</button>
         </div>
-        <div class="p-5 space-y-3 text-xs sm:text-sm text-[#3b4740] leading-relaxed">
-          <div class="flex items-start gap-2.5 p-3 rounded-xl bg-[#f5f7f3] border border-[#dce3da]">
-            <span class="w-6 h-6 rounded-lg bg-[#31594b] text-white font-bold text-xs flex items-center justify-center shrink-0">1</span>
+        <div class="p-4 space-y-2.5 text-xs sm:text-sm font-medium text-[#4a5d69] leading-relaxed">
+          <div class="flex items-start gap-2.5 p-3 rounded-2xl bg-[#f5f1e7] border border-[#e6decb]">
+            <span class="w-6 h-6 rounded-lg bg-[#195f7a] text-white font-display font-black text-xs flex items-center justify-center shrink-0">1</span>
             <p>${escapeHtml(t.iosInstallStep1)}</p>
           </div>
-          <div class="flex items-start gap-2.5 p-3 rounded-xl bg-[#f5f7f3] border border-[#dce3da]">
-            <span class="w-6 h-6 rounded-lg bg-[#31594b] text-white font-bold text-xs flex items-center justify-center shrink-0">2</span>
+          <div class="flex items-start gap-2.5 p-3 rounded-2xl bg-[#f5f1e7] border border-[#e6decb]">
+            <span class="w-6 h-6 rounded-lg bg-[#0d9464] text-white font-display font-black text-xs flex items-center justify-center shrink-0">2</span>
             <p>${escapeHtml(t.iosInstallStep2)}</p>
           </div>
         </div>
-        <div class="px-5 py-3 bg-[#f6f5f0] border-t border-[#dfdfd6] flex justify-end">
-          <button id="closeIOSInstallBtn" type="button" class="w-full min-h-[44px] px-5 py-2 rounded-xl bg-[#31594b] hover:bg-[#25483b] text-white font-bold text-xs sm:text-sm cursor-pointer">${escapeHtml(t.iosInstallClose)}</button>
+        <div class="px-4 pb-4">
+          <button id="closeIOSInstallBtn" type="button" class="btn-gold-3d w-full min-h-[46px] font-display font-black text-sm uppercase cursor-pointer">
+            ${escapeHtml(t.iosInstallClose)}
+          </button>
         </div>
       </section>
     </div>
@@ -2450,16 +3597,16 @@ function renderOfflineToast(t) {
     return;
   }
   toast.innerHTML = `
-    <div class="fixed bottom-3 left-3 z-40 flex items-center gap-2 rounded-xl bg-[#192722] border border-[#e3c174]/40 px-3 py-2 text-xs font-bold text-[#e3c174] shadow-lg">
-      <span class="w-2 h-2 rounded-full bg-[#e3c174] animate-pulse"></span>
-      <span>${escapeHtml(t.offlineModeToast)}</span>
+    <div class="fixed bottom-3 left-3 z-40 rounded-2xl bg-[#173240] border border-[#ffd84d] px-3.5 py-2 text-xs font-display font-bold text-[#ffd84d] shadow-xl">
+      ${escapeHtml(t.offlineModeToast)}
     </div>
   `;
 }
 
-// Global Event Listeners
+// ============================================================
+// GLOBAL INIT & KEYBOARD SHORTCUTS
+// ============================================================
 export function initApp() {
-  // Clean cache-busting query parameter after a cache reinstall reload
   if (typeof window !== "undefined") {
     try {
       const currentUrl = new URL(window.location.href);
@@ -2475,7 +3622,6 @@ export function initApp() {
       // ignore
     }
 
-    // Detect PWA standalone / iOS install environment
     isAppInstalled =
       window.matchMedia?.("(display-mode: standalone)")?.matches ||
       window.navigator?.standalone === true;
@@ -2505,55 +3651,14 @@ export function initApp() {
     });
   }
 
-  // Initialize Wake Lock (screen keep awake)
-  initWakeLock(settings.screenWakeEnabled !== false);
+  // Always keep display awake while the app is open
+  settings.screenWakeEnabled = true;
+  initWakeLock(true);
 
-  // Bind Header buttons
-  document.getElementById("wakeLockBtn")?.addEventListener("click", () => {
-    const nextState = !(settings.screenWakeEnabled !== false);
-    settings.screenWakeEnabled = nextState;
-    saveStoredSettings(settings);
-    setWakeLockRequested(nextState);
-    playFeedback("click", 40);
-    render();
-  });
-
-  document.getElementById("soundBtn")?.addEventListener("click", () => {
-    unlockAudio();
-    settings.soundEnabled = !settings.soundEnabled;
-    saveStoredSettings(settings);
-    if (settings.soundEnabled) {
-      soundEffects.click(false);
-    }
-    if (settings.vibrationEnabled) {
-      soundEffects.vibrate(40);
-    }
-    render();
-  });
-
-  document.getElementById("vibrateBtn")?.addEventListener("click", () => {
-    settings.vibrationEnabled = !settings.vibrationEnabled;
-    saveStoredSettings(settings);
-    if (settings.soundEnabled) {
-      soundEffects.click(false);
-    }
-    if (settings.vibrationEnabled) {
-      soundEffects.vibrate(60);
-    }
-    render();
-  });
-
-  document.getElementById("rulesBtn")?.addEventListener("click", () => {
+  document.getElementById("settingsBtn")?.addEventListener("click", () => {
     playFeedback("click", 35);
-    rulesModalOpen = true;
-    renderRulesModal(translations[settings.language]);
-  });
-
-  document.getElementById("brandLink")?.addEventListener("click", () => {
-    playFeedback("click", 35);
-    if (!state || state.screen === "home") return;
-    homeConfirmOpen = true;
-    renderHomeConfirm(translations[settings.language]);
+    settingsModalOpen = true;
+    renderSettingsModal(translations[settings.language]);
   });
 
   document.getElementById("langBtn")?.addEventListener("click", () => {
@@ -2561,17 +3666,30 @@ export function initApp() {
     saveStoredSettings(settings);
     playFeedback("click", 35);
 
-    // Update active card prompt to the newly selected language
     if (state && state.card) {
       state.card = getCardData(state.card.type, state.card.cardIndex);
     }
 
-    // Adapt default player names if applicable
+    if (state && state.topicChoices) {
+      state.topicChoices = state.topicChoices.map((choice) =>
+        getCardData(choice.type, choice.cardIndex),
+      );
+    }
+
+    if (setupDraftPlayers) {
+      setupDraftPlayers = setupDraftPlayers.map((name, idx) => {
+        if (/^(Игрок|Player)\s+(\d+)$/i.test(name)) {
+          return settings.language === "ru"
+            ? `Игрок ${idx + 1}`
+            : `Player ${idx + 1}`;
+        }
+        return name;
+      });
+    }
+
     if (state) {
       state.players = state.players.map((p, idx) => {
-        const isRuDefault = /^Игрок\s+(\d+)$/i.test(p.name);
-        const isEnDefault = /^Player\s+(\d+)$/i.test(p.name);
-        if (isRuDefault || isEnDefault) {
+        if (/^(Игрок|Player)\s+(\d+)$/i.test(p.name)) {
           return {
             ...p,
             name:
@@ -2588,11 +3706,59 @@ export function initApp() {
     render();
   });
 
-  // Keyboard shortcut Space for timer
   window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      const t = translations[settings.language];
+      if (settingsModalOpen) {
+        settingsModalOpen = false;
+        renderSettingsModal(t);
+        return;
+      }
+      if (decksModalOpen) {
+        decksModalOpen = false;
+        renderDecksModal(t);
+        return;
+      }
+      if (standingsModalOpen) {
+        standingsModalOpen = false;
+        renderStandingsModal(t);
+        return;
+      }
+      if (roundInfoModalOpen) {
+        roundInfoModalOpen = false;
+        renderRoundInfoModal(t);
+        return;
+      }
+      if (rulesModalOpen) {
+        rulesModalOpen = false;
+        renderRulesModal(t);
+        return;
+      }
+      if (homeConfirmOpen) {
+        homeConfirmOpen = false;
+        renderHomeConfirm(t);
+        return;
+      }
+      if (iosInstallModalOpen) {
+        iosInstallModalOpen = false;
+        renderIOSInstallModal(t);
+        return;
+      }
+    }
+
     if (e.target instanceof HTMLInputElement) return;
     if (e.code === "Space") {
-      if (state && state.screen === "game") {
+      if (
+        state &&
+        state.screen === "game" &&
+        !topicChoiceOpen &&
+        !rulesModalOpen &&
+        !settingsModalOpen &&
+        !decksModalOpen &&
+        !standingsModalOpen &&
+        !roundInfoModalOpen &&
+        !homeConfirmOpen
+      ) {
         e.preventDefault();
         if (state.phase === "briefing") {
           playFeedback("click", 45);
@@ -2601,7 +3767,6 @@ export function initApp() {
           state.timerEndsAt = Date.now() + state.remaining * 1000;
           saveStoredState(state);
           render();
-          smoothScrollTo("gameCardSection", { block: "start", delay: 60 });
         } else if (state.phase === "timer") {
           playFeedback("click", 45);
           state.remaining = Math.max(
@@ -2617,6 +3782,5 @@ export function initApp() {
     }
   });
 
-  // Initial render
   render();
 }

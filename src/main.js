@@ -1,3 +1,4 @@
+import './index.css';
 import { initApp } from './app.js';
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -17,7 +18,6 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
-// Pure HTML5, CSS, and Vanilla JavaScript entry point
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initApp);
 } else {

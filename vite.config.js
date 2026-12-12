@@ -9,19 +9,6 @@ export default defineConfig(() => {
     base: './',
     plugins: [
       tailwindcss(),
-      {
-        name: 'preserve-root-manifest-link',
-        enforce: 'post',
-        generateBundle(_, bundle) {
-          const htmlAsset = bundle['index.html'];
-          if (htmlAsset && typeof htmlAsset.source === 'string') {
-            htmlAsset.source = htmlAsset.source.replace(
-              /href="\.\/assets\/manifest-[^"]+\.webmanifest"/i,
-              'href="./manifest.webmanifest"',
-            );
-          }
-        },
-      },
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: null,
@@ -70,8 +57,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
     ],

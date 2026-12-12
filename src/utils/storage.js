@@ -1,22 +1,22 @@
 // Unique project-isolated storage keys to prevent conflicts with any other apps on domain (e.g. GitHub Pages)
-export const STORAGE_PREFIX = 'sovpadenie_sixes_v1_';
+const STORAGE_PREFIX = 'sovpadenie_sixes_v1_';
 
-export const STORAGE_KEYS = {
+const STORAGE_KEYS = {
   STATE: `${STORAGE_PREFIX}gamestate`,
   SETTINGS: `${STORAGE_PREFIX}settings`,
-  SAVED_ARCHIVE: `${STORAGE_PREFIX}archive`,
   PAST_PLAYERS: `${STORAGE_PREFIX}past_players`,
   LAST_PARTY: `${STORAGE_PREFIX}last_party`,
   USED_CARDS: `${STORAGE_PREFIX}used_cards`,
 };
 
-export const DEFAULT_SETTINGS = {
+const DEFAULT_SETTINGS = {
   language: 'ru',
   soundEnabled: true,
   vibrationEnabled: true,
   screenWakeEnabled: true,
   defaultTimerSeconds: 60,
   defaultStrictness: 'medium',
+  cardStyle: 'classic',
 };
 
 export function isDefaultPlayerName(name) {
@@ -68,6 +68,7 @@ export function loadStoredSettings() {
       soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
       vibrationEnabled: typeof parsed?.vibrationEnabled === 'boolean' ? parsed.vibrationEnabled : true,
       screenWakeEnabled: typeof parsed?.screenWakeEnabled === 'boolean' ? parsed.screenWakeEnabled : true,
+      cardStyle: parsed?.cardStyle === 'deck' ? 'deck' : 'classic',
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -167,17 +168,6 @@ export function saveLastPartyPlayers(names) {
     }
   } catch (err) {
     console.error('Failed to save last party players:', err);
-  }
-}
-
-export function removePastPlayer(nameToRemove) {
-  try {
-    const current = loadPastPlayers();
-    const key = nameToRemove.trim().toLowerCase();
-    const filtered = current.filter((n) => n.toLowerCase() !== key);
-    localStorage.setItem(STORAGE_KEYS.PAST_PLAYERS, JSON.stringify(filtered));
-  } catch (err) {
-    console.error('Failed to remove past player:', err);
   }
 }
 
