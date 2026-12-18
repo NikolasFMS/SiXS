@@ -11,6 +11,7 @@ const STORAGE_KEYS = {
 
 const DEFAULT_SETTINGS = {
   language: 'ru',
+  theme: 'light',
   soundEnabled: true,
   vibrationEnabled: true,
   defaultTimerSeconds: 60,
@@ -59,6 +60,7 @@ export function loadStoredSettings() {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      theme: parsed?.theme === 'dark' ? 'dark' : 'light',
       soundEnabled: typeof parsed?.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
       vibrationEnabled: typeof parsed?.vibrationEnabled === 'boolean' ? parsed.vibrationEnabled : true,
       cardStyle: parsed?.cardStyle === 'deck' ? 'deck' : 'classic',
